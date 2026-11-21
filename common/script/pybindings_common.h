@@ -298,6 +298,21 @@ struct PyNpc {
     }
   };
 
+// A guild's number from its script constant (GIL_KDF). Throws for anything that is not a real guild: the
+// separators and GIL_MAX are constants of the same shape.
+inline int32_t guildByName(World& w, const std::string& guild) {
+  const std::string name = upper(guild);
+  auto* sym = w.script().getVm().find_symbol_by_name(name);
+  auto* max = w.script().getVm().find_symbol_by_name("GIL_MAX");
+  if(sym==nullptr || !name.starts_with("GIL_") || sym->type()!=zenkit::DaedalusDataType::INT ||
+     !sym->is_const() || sym->count()!=1 || max==nullptr)
+    throw std::invalid_argument("not a guild: " + guild);
+  const int32_t id = sym->get_int();
+  if(id<0 || id>=max->get_int() || name=="GIL_MAX" || name.starts_with("GIL_SEPERATOR"))
+    throw std::invalid_argument("not a guild: " + guild);
+  return id;
+  }
+
 // Only valid until the world changes; used to undo a placement within a plan.
 struct PyItem {
   Item* ptr = nullptr;

@@ -47,6 +47,16 @@ void bindNpc(py::module_& m) {
       .def_property_readonly("dead",      &PyNpc::dead)
       .def_property_readonly("guild", [](const PyNpc& self) { return int32_t(self.fetch()->guild()); },
                              "The NPC's guild number, as the script's GIL_ constants count it.")
+      .def("set_guild",
+           [](const PyNpc& self, const std::string& guild) {
+             // The guild and the true guild, as the script sets them for one of its own: who attacks him and whom he
+             // attacks follow the game's attitude tables from then on (GIL_FRIENDLY_ORC: an orc people leave alone).
+             const int32_t id = guildByName(*requireWorld(), guild);
+             auto* n = self.fetch();
+             n->handle().guild = id;
+             n->setTrueGuild(id);
+             },
+           py::arg("guild"), "Put the NPC in a guild by its constant (GIL_FRIENDLY_ORC). Kept in the save.")
       .def_property_readonly("voice", [](const PyNpc& self) { return self.fetch()->handle().voice; },
                              "The NPC's voice number, as its SVMs and dialogue keys use it (5 for _05_).")
       .def("in_state", &PyNpc::inState, py::arg("state"),
