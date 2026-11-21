@@ -21,6 +21,15 @@ void bindDaedalus(py::module_& m) {
         auto* sym = vm.find_symbol_by_name(name);
         if(sym == nullptr)
           throw std::runtime_error("Daedalus symbol not found: " + name);
+        // Only a script function can be called: the VM jumps to the symbol's
+        // address, and for a variable, an instance or an engine external that
+        // is not code. The argument count is the function's own, or the VM's
+        // stack is left unbalanced.
+        if(sym->type() != zenkit::DaedalusDataType::FUNCTION || !sym->is_const() || sym->is_external())
+          throw std::runtime_error("not a script function: " + name);
+        if(size_t(sym->count()) != args.size())
+          throw std::runtime_error(name + " takes " + std::to_string(sym->count()) + " argument(s), got " +
+                                   std::to_string(args.size()));
 
         // self= and other= set the script globals for this one call, as a dialogue or perception would: functions
         // such as B_Attack start AI states that read them. Both are put back afterwards.
@@ -53,40 +62,54 @@ void bindDaedalus(py::module_& m) {
           restoreOther.sym->set_instance(inst);
           }
 
+        // Everything is converted before anything is pushed: an argument that
+        // is refused must not leave the ones before it on the VM's stack.
+        struct Arg {
+          enum Kind { Int, Float, String, Instance } kind = Int;
+          int32_t                                   i = 0;
+          float                                     f = 0;
+          std::string                               s;
+          std::shared_ptr<zenkit::DaedalusInstance> inst;
+          };
+        std::vector<Arg> converted;
+        converted.reserve(args.size());
         for(auto handle : args) {
           py::object v = py::reinterpret_borrow<py::object>(handle);
+          Arg        a;
           // PyPlayer / PyNpc must be checked before bool/int/float because
           // pybind-bound classes can look like int-ish to duck-typed checks.
-          if(py::isinstance<PyPlayer>(v)) {
-            auto* p = Gothic::inst().player();
-            if(p == nullptr)
-              throw std::runtime_error(
-                  "no active player to pass as Daedalus instance");
-            vm.push_instance(
-                std::static_pointer_cast<zenkit::DaedalusInstance>(
-                    p->handlePtr()));
+          if(py::isinstance<PyPlayer>(v) || py::isinstance<PyNpc>(v)) {
+            a.kind = Arg::Instance;
+            a.inst = instanceOf(v);
             }
-          else if(py::isinstance<PyNpc>(v)) {
-            auto pyn = py::cast<PyNpc>(v);
-            Npc* n   = pyn.locate() ? pyn.ptr : nullptr;
-            if(n == nullptr)
-              throw std::runtime_error("npc no longer exists");
-            vm.push_instance(
-                std::static_pointer_cast<zenkit::DaedalusInstance>(
-                    n->handlePtr()));
+          else if(py::isinstance<py::bool_>(v)) {
+            a.i = py::cast<bool>(v) ? 1 : 0;
             }
-          else if(py::isinstance<py::bool_>(v))
-            vm.push_int(py::cast<bool>(v) ? 1 : 0);
-          else if(py::isinstance<py::int_>(v))
-            vm.push_int(py::cast<int32_t>(v));
-          else if(py::isinstance<py::float_>(v))
-            vm.push_float(py::cast<float>(v));
-          else if(py::isinstance<py::str>(v))
-            vm.push_string(toEngine(py::cast<std::string>(v)));
-          else
+          else if(py::isinstance<py::int_>(v)) {
+            a.i = py::cast<int32_t>(v);
+            }
+          else if(py::isinstance<py::float_>(v)) {
+            a.kind = Arg::Float;
+            a.f    = py::cast<float>(v);
+            }
+          else if(py::isinstance<py::str>(v)) {
+            a.kind = Arg::String;
+            a.s    = toEngine(py::cast<std::string>(v));
+            }
+          else {
             throw std::runtime_error(
                 "unsupported Daedalus argument type; "
                 "supported: int, float, bool, str, gothic.Player, gothic.Npc");
+            }
+          converted.push_back(std::move(a));
+          }
+        for(auto& a : converted) {
+          switch(a.kind) {
+            case Arg::Int:      vm.push_int(a.i);         break;
+            case Arg::Float:    vm.push_float(a.f);       break;
+            case Arg::String:   vm.push_string(a.s);      break;
+            case Arg::Instance: vm.push_instance(a.inst); break;
+            }
           }
 
         vm.unsafe_call(sym);

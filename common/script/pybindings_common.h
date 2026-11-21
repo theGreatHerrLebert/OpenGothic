@@ -302,6 +302,8 @@ struct PyNpc {
 struct PyItem {
   Item* ptr = nullptr;
   void makeQuest(const std::string& description, const std::vector<std::string>& lines) {
+    if(ptr==nullptr)
+      throw std::runtime_error("item no longer exists");
     std::vector<std::string> converted;
     for(auto& l:lines)
       converted.push_back(toEngine(l));

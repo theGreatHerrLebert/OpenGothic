@@ -81,6 +81,7 @@ void PyBridge::init() {
     return;
     }
 
+  inDir       = root / "in";
   enabledFlag = true;
   Tempest::Log::i("[pybridge] ENABLED — arbitrary Python will be executed from ",
                   root.string().c_str());
@@ -93,21 +94,25 @@ void PyBridge::poll() {
   if(!enabledFlag)
     return;
 
-  std::error_code ec;
-  auto in_dir = root / "in";
-  if(!fs::exists(in_dir, ec))
+  // Not every frame: listing a directory is a system call or three, and the client waits between its own looks.
+  const auto now = std::chrono::steady_clock::now();
+  if(now < nextPoll)
     return;
+  nextPoll = now + std::chrono::milliseconds(30);
 
   // Snapshot filenames first — moving entries during iteration is undefined.
+  // Only the error_code overloads: this runs inside World::tick, and a
+  // filesystem_error thrown from here (the directory removed, a file gone
+  // between readdir and stat) would end the game.
+  std::error_code ec;
   std::vector<fs::path> pending;
-  for(auto& entry : fs::directory_iterator(in_dir, ec)) {
-    if(ec)
-      break;
-    if(!entry.is_regular_file())
+  for(fs::directory_iterator it(inDir, ec), end; !ec && it != end; it.increment(ec)) {
+    std::error_code fe;
+    if(!it->is_regular_file(fe) || fe)
       continue;
-    if(entry.path().extension() != ".py")
+    if(it->path().extension() != ".py")
       continue;
-    pending.push_back(entry.path());
+    pending.push_back(it->path());
     }
 
   for(auto& p : pending)

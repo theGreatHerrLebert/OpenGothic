@@ -343,8 +343,11 @@ void Npc::saveAiState(Serialize& fout) const {
   aiQueue.save(fout);
   aiQueueOverlay.save(fout);
 
-  fout.write(uint32_t(routines.size()));
-  for(auto& i:routines) {
+  // A save keeps his own routine, never the stand-in he waits in while it is held (holdRoutine): the hold lives
+  // only as long as the game runs, and a loaded game must find him as the world made him.
+  auto& own = routineHeld ? heldRoutines : routines;
+  fout.write(uint32_t(own.size()));
+  for(auto& i:own) {
     fout.write(i.start,i.end,i.callback,i.point,i.fallbackName);
     }
   }

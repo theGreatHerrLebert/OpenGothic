@@ -200,6 +200,9 @@ void bindWorld(py::module_& m) {
            "NPCs within radius of the player, excluding the player.")
       .def_property_readonly("generation", &PyWorld::generation,
                              "Changes every time a world starts loading.")
+      .def_property_readonly("name",
+                             [](const PyWorld&) { return std::string(requireWorld()->name()); },
+                             "The world's file name, such as NEWWORLD.ZEN.")
       .def("instance_kind", &PyWorld::instanceKind, py::arg("instance"),
            "'npc', 'item', or None for a Daedalus instance name.")
       .def("has_waypoint", &PyWorld::hasWaypoint, py::arg("name"))

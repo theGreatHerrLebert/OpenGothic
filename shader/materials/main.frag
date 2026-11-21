@@ -278,15 +278,19 @@ vec3 snowCover(vec3 albedo) {
 #else
   const float tol   = 50.0 + weatherCell()*slope;
 #endif
-  const float shelter = weatherShelter(pos, tol);
-  if(shelter>=0.999)
-    return albedo;   // under a roof
 #if defined(ATEST)
   // Leaves are thin and mostly steep: snow catches on them well before they face up.
   const float up = smoothstep(0.0, 0.5, abs(n.y)) * 0.85;
 #else
   const float up = smoothstep(0.55, 0.85, n.y);
 #endif
+  // Walls and steep faces hold no snow: without wetness nothing below changes them, so they skip the roof map's
+  // five reads.
+  if(up<=0.0 && scene.weatherWet<=0.001)
+    return albedo;
+  const float shelter = weatherShelter(pos, tol);
+  if(shelter>=0.999)
+    return albedo;   // under a roof
   // Wet ground is darker; v1 has no gloss, the G-buffer has no channel for it (plan-weather.md).
   // Wet surfaces are darker and deeper in colour: soaked earth, stone and wood.
   const float wetness = scene.weatherWet*mix(0.6, 1.0, up)*(1.0-shelter);
@@ -296,6 +300,8 @@ vec3 snowCover(vec3 albedo) {
   const vec2  p      = pos.xz/100.0;                       // metres
   const float noise  = snowNoise(p*0.35)*0.6 + snowNoise(p*1.7)*0.4;
   float       amount = clamp(scene.weatherCover*1.6 - (1.0-noise), 0.0, 1.0) * up * (1.0-shelter);
+  if(amount<=0.0)
+    return albedo;   // nothing lies here: no need to look for footprints or mix a colour
   // Footprints: packed snow, the ground half showing through.
   if(scene.weatherTrail.w>0.0) {
     // Four cells blended by where the point lies between their centres, so a print has round edges, not squares.

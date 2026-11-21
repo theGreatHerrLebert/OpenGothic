@@ -104,7 +104,10 @@ void main() {
       continue;
     const float s   = sigma0*prf*(0.15 + 1.35*banks(p));
     const float a   = 1.0 - exp(-s*ds);
-    L += T*a*(light*scene.exposure + tint*glow*0.35*(0.6 + 0.4*banks(p*1.7 + vec3(0.0, push.fog.w*0.05, 0.0))));
+    vec3 own = vec3(0);   // a coloured fog's own glow; grey fog has none and skips its second noise field
+    if(glow>0.0)
+      own = tint*glow*0.35*(0.6 + 0.4*banks(p*1.7 + vec3(0.0, push.fog.w*0.05, 0.0)));
+    L += T*a*(light*scene.exposure + own);
     T *= 1.0 - a;
     if(T<0.01)
       break;

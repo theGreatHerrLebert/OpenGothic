@@ -320,7 +320,7 @@ class Npc final {
     void      addRoutine(gtime s, gtime e, uint32_t callback, std::string_view point);
     void      standAtRoutine(uint32_t callback, std::string_view point);
     // A routine for a while (a smoker made to wait on a bench while his pipe is kept for the hero): the own one is
-    // kept and comes back exactly with releaseRoutine. Not saved: the story refuses saving while one is held.
+    // kept and comes back exactly with releaseRoutine. A save writes the own one, so a load finds him released.
     void      holdRoutine(uint32_t callback, std::string_view point);
     void      releaseRoutine();
     bool      isRoutineHeld() const { return routineHeld; }

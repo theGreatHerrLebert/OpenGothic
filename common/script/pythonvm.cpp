@@ -7,6 +7,8 @@
 #include <Tempest/Log>
 
 #include <optional>
+#include <string>
+#include <unordered_set>
 
 namespace py = pybind11;
 
@@ -22,6 +24,9 @@ struct PythonVM::Impl {
   std::optional<py::dict>                 globals;
   std::optional<py::object>               capture;
   bool                                    ready = false;
+  // Errors of tick callbacks already written to the log: a callback that is
+  // broken raises the same thing every frame.
+  std::unordered_set<std::string>         tickErrors;
   };
 
 PythonVM& PythonVM::inst() {
@@ -170,8 +175,16 @@ void PythonVM::notify(const char* listName, std::string_view arg) {
     return;
   try {
     py::object cbs = py::module_::import("gothic").attr(listName);
-    for(auto cb : cbs)
-      cb(std::string(arg));
+    for(auto cb : cbs) {
+      // Each on its own: one that raises must not keep the others from hearing of a save or a load.
+      try {
+        cb(std::string(arg));
+        }
+      catch(py::error_already_set& e) {
+        e.restore();
+        Tempest::Log::e("[python] ", listName, " raised: ", formatException().c_str());
+        }
+      }
     }
   catch(py::error_already_set& e) {
     e.restore();
@@ -283,7 +296,13 @@ void PythonVM::tick(uint64_t dt) {
     return;
   // Drain any external bridge requests first, so a file-queued command
   // processes on the same tick it arrived.
-  PyBridge::inst().poll();
+  try {
+    PyBridge::inst().poll();
+    }
+  catch(const std::exception& e) {
+    // Never out of World::tick: nothing above catches it.
+    Tempest::Log::e("[pybridge] ", e.what());
+    }
   try {
     py::module_ gothic = py::module_::import("gothic");
     py::object  cbs    = gothic.attr("_tick_callbacks");
@@ -294,9 +313,18 @@ void PythonVM::tick(uint64_t dt) {
       try {
         cbs[py::int_(i)](dt);
         }
-      catch(py::error_already_set&) {
+      catch(py::error_already_set& e) {
         // A broken tick callback must not tear down the game. Log and move on.
-        Tempest::Log::e("[python] tick callback raised: ", formatException().c_str());
+        // pybind11 took the error out of the interpreter when it built the
+        // exception: give it back before formatting, or the traceback is
+        // "NoneType: None".
+        std::string what = e.what();
+        e.restore();
+        std::string pretty = formatException();
+        if(!pretty.empty() && pretty.find("NoneType: None")==std::string::npos)
+          what = std::move(pretty);
+        if(impl->tickErrors.size()<64 && impl->tickErrors.insert(what).second)
+          Tempest::Log::e("[python] tick callback raised: ", what.c_str());
         }
       }
     // Anything tick callbacks printed accumulates in our captured stdout.

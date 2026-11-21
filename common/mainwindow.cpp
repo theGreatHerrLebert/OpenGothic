@@ -1380,6 +1380,13 @@ void MainWindow::onVideo(std::string_view fname) {
 
 void MainWindow::onStartLoading() {
   PythonVM::inst().onWorldLoading();
+  // What the game master holds shut belongs to the game that is being left: a trip cut off by a load, or a story
+  // module that broke, must not leave saving or talking refused in the next one. Python sets them again if it means to.
+  auto& g = Gothic::inst();
+  g.dmBlockSave = false;
+  g.dmBlockTalk = false;
+  g.dmTripTalk  = false;
+  g.dmQuietUse  = false;
   player   .clearInput();
   inventory.onWorldChanged();
   dialogs  .onWorldChanged();

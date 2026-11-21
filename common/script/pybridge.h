@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <filesystem>
 #include <string>
 
@@ -40,4 +41,6 @@ class PyBridge final {
 
     bool                  enabledFlag = false;
     std::filesystem::path root;
+    std::filesystem::path inDir;
+    std::chrono::steady_clock::time_point nextPoll;
   };

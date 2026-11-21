@@ -112,7 +112,7 @@ void main() {
     const float d = density(w, h, false);
     if(d<=0.001)
       continue;
-    // light reaching this point: two coarse steps towards the sun
+    // light reaching this point: three coarse steps towards the sun
     float od = 0.0;
     for(int s=1; s<=3; ++s) {
       const float ls = 180.0*float(s*s);
@@ -132,10 +132,12 @@ void main() {
     // the bellies glow over a fire rain, a few times as bright as the sky's own light on them: a fixed glow would
     // outshine a dark night sky many times over and the tonemapping would bleach it white
     // hellish: deep red in the thick bellies, yellow where the fire shows through thinner parts
-    const float skyLight = dot(ambient, vec3(0.3, 0.5, 0.2));
-    const vec3  hell     = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12),
-                               clamp(noise3(vec3(w.xz/1800.0, push.weather.z*0.03))*1.4 - 0.2 - d*0.5, 0.0, 1.0));
-    light += hell * push.glow.x * (1.0-h)*(1.0-h) * (skyLight*7.0 + 0.004);
+    if(push.glow.x>0.0) {   // only a fire rain pays for this noise
+      const float skyLight = dot(ambient, vec3(0.3, 0.5, 0.2));
+      const vec3  hell     = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12),
+                                 clamp(noise3(vec3(w.xz/1800.0, push.weather.z*0.03))*1.4 - 0.2 - d*0.5, 0.0, 1.0));
+      light += hell * push.glow.x * (1.0-h)*(1.0-h) * (skyLight*7.0 + 0.004);
+      }
     const float ext = exp(-d*Sigma*stepLen);
     C += T*(1.0-ext)*light*albedo;
     depthSum += T*(1.0-ext)*t;
