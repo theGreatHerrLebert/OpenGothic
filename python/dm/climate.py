@@ -23,7 +23,6 @@ SETTINGS = pathlib.Path(__file__).resolve().parent.parent / "dm_runtime" / "sett
 
 _enabled = None
 _last = None
-_next_look = 0.0
 
 
 def front(day, hour):
@@ -230,15 +229,11 @@ def storm(gothic, rng):
 
 
 def _tick(_dt):
-    global _next_look
     import random
     import time
     import gothic
     from dm import story
     now = time.monotonic()
-    if now < _next_look:
-        return
-    _next_look = now + TICK_SECONDS
     try:
         gothic.world.day
     except RuntimeError:
@@ -249,8 +244,5 @@ def _tick(_dt):
 
 def start():
     """Safe to call repeatedly."""
-    import gothic
-    if getattr(gothic, "_dm_climate_registered", False):
-        return
-    gothic.on_tick(_tick)
-    gothic._dm_climate_registered = True
+    from dm import ticker
+    ticker.every("dm.climate", TICK_SECONDS)

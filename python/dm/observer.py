@@ -273,8 +273,9 @@ def _module():
 
 def start():
     """Begin observing. Safe to call repeatedly and after gothic.reload."""
+    from dm import ticker
+    ticker.every("dm.observer", attr="_dispatch")   # its own pace inside, counted in game time
     if not getattr(gothic, "_dm_observer_registered", False):
-        gothic.on_tick(lambda dt: _module()._dispatch(dt))
         gothic._save_callbacks.append(lambda slot: _module()._observer.on_save(slot))
         gothic._load_callbacks.append(lambda slot: _module()._observer.on_load(slot))
         gothic._new_game_callbacks.append(lambda world: _module()._observer.on_new_game())

@@ -178,18 +178,11 @@ def tick(gothic, now, rng):
     return sent
 
 
-_next_look = 0.0
-
-
 def _tick(_dt):
-    global _next_look
     import random
     import time
     import gothic
     now = time.monotonic()
-    if now < _next_look:
-        return
-    _next_look = now + LOOK
     try:
         gothic.world.day
         gothic.player.position
@@ -199,8 +192,5 @@ def _tick(_dt):
 
 
 def start():
-    import gothic
-    if getattr(gothic, "_dm_shelter_registered", False):
-        return
-    gothic.on_tick(lambda dt: sys.modules["dm.shelter"]._tick(dt))
-    gothic._dm_shelter_registered = True
+    from dm import ticker
+    ticker.every("dm.shelter", LOOK)

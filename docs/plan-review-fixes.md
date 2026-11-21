@@ -42,7 +42,17 @@ across a world change, the timeout at two frame rates.
 
 ## Phase 3: measure
 
-A shared `dm/ticker.py`: `every(seconds, fn)`, one exception policy, per-callback timing readable from the inspector.
+Built (2026-11-21), tested against the fake game, not yet run in the game: `dm/ticker.py`. The engine knows one
+callback; the ten modules register with `ticker.every(module, seconds)`. Every tick and each stage of the story tick
+is timed. To read it in a running game, play for a minute and then:
+
+    scripts/pyeval 'from dm import ticker; print(ticker.report_text())'
+
+"ms per s" is what a tick takes out of every second of play; `ticker.reset()` starts the count again. Not built: the
+engine-side markers (the ticker's "frame" row covers all of Python but the dispatch) and a view in the inspector.
+GPU time of the weather passes is not measured by this; that stays a before-and-after frame time in the game.
+
+The plan as written: a shared `dm/ticker.py`: `every(seconds, fn)`, one exception policy, per-callback timing readable from the inspector.
 The ten modules that carry their own tick/throttle block move onto it. Engine side: frame-time markers around
 `PythonVM::tick` and the weather passes. Phases 4 and 5 are reordered by what this shows.
 

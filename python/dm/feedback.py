@@ -219,11 +219,8 @@ def _tick(_dt):
 
 def start():
     """Safe to call repeatedly."""
-    import gothic
-    if getattr(gothic, "_dm_feedback_registered", False):
-        return
-    gothic.on_tick(_tick)
-    gothic._dm_feedback_registered = True
+    from dm import ticker
+    ticker.every("dm.feedback")
 
 
 def report(path=PATH):

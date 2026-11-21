@@ -9,7 +9,6 @@ roof map keeps it off the hero indoors; afterwards it melts and the weather from
 climate's). On an engine without world weather it falls over the frame instead, fading out indoors.
 """
 
-import sys
 import time
 
 INDOORS_FADE = 1.5   # seconds to fade the snow out or in at a door (the lens fallback)
@@ -96,11 +95,11 @@ def _tick(_dt):
             _restore(gothic)
     except RuntimeError:
         _current = None     # no world while loading; the new world starts without snow
-    except Exception:
+    except Exception as err:
         # A bug: the snowfall ends instead of raising again every frame.
         _current = None
-        import traceback
-        traceback.print_exc()
+        from dm import ticker
+        ticker.report("dm.weather", err)
         try:
             gothic.weather.snow(0.0)
             _restore(gothic)
@@ -131,8 +130,5 @@ def _restore(gothic):
 
 def start_ticking():
     """Safe to call repeatedly."""
-    import gothic
-    if getattr(gothic, "_dm_weather_registered", False):
-        return
-    gothic.on_tick(lambda dt: sys.modules["dm.weather"]._tick(dt))
-    gothic._dm_weather_registered = True
+    from dm import ticker
+    ticker.every("dm.weather")

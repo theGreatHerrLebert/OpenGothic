@@ -121,8 +121,5 @@ def _tick(_dt):
 
 
 def start():
-    import gothic
-    if getattr(gothic, "_dm_summer_registered", False):
-        return
-    gothic.on_tick(lambda dt: sys.modules["dm.summer"]._tick(dt))
-    gothic._dm_summer_registered = True
+    from dm import ticker
+    ticker.every("dm.summer")   # its own pace inside: the sky turns every frame, the look comes now and then

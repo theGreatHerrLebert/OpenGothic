@@ -7,16 +7,11 @@ import gothic
 from dm import status
 
 POLL_SECONDS = 0.5
-_next_poll = 0.0
 _shown = None
 
 
 def _tick(_dt):
-    global _next_poll, _shown
-    now = time.monotonic()
-    if now < _next_poll:
-        return
-    _next_poll = now + POLL_SECONDS
+    global _shown
     raw = status.entry()
     if raw and raw.get("anchor") and not raw.get("met") and _talking_to(raw["anchor"]):
         status.mark_met()
@@ -62,8 +57,5 @@ def _closeness(anchor):
 
 def start():
     """Safe to call repeatedly."""
-    if getattr(gothic, "_dm_overlay_registered", False):
-        return
-    # Through the module, so reloading dm.overlay in a running game takes effect.
-    gothic.on_tick(lambda dt: __import__("sys").modules["dm.overlay"]._tick(dt))
-    gothic._dm_overlay_registered = True
+    from dm import ticker
+    ticker.every("dm.overlay", POLL_SECONDS)

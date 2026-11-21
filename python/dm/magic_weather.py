@@ -9,7 +9,6 @@ People are never hurt by it, nor anyone in a dialogue: a story must not break on
 
 import math
 import pathlib
-import sys
 
 SOUNDS = pathlib.Path(__file__).resolve().parent.parent / "dm_runtime" / "assets" / "sounds"
 ROAR = "feuer.wav"
@@ -117,18 +116,11 @@ def tick(gothic, now, rng):
     return done
 
 
-_next_look = 0.0
-
-
 def _tick(_dt):
-    global _next_look
     import random
     import time
     import gothic
     now = time.monotonic()
-    if now < _next_look:
-        return
-    _next_look = now + LOOK
     try:
         gothic.world.day
         gothic.player.position
@@ -138,8 +130,5 @@ def _tick(_dt):
 
 
 def start():
-    import gothic
-    if getattr(gothic, "_dm_magic_weather_registered", False):
-        return
-    gothic.on_tick(lambda dt: sys.modules["dm.magic_weather"]._tick(dt))
-    gothic._dm_magic_weather_registered = True
+    from dm import ticker
+    ticker.every("dm.magic_weather", LOOK)

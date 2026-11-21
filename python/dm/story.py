@@ -26,7 +26,7 @@ import traceback
 
 import gothic
 
-from dm import checks, creatures, perceptions, voices
+from dm import checks, creatures, perceptions, ticker, voices
 from dm import graph as graphs
 
 RUNTIME_DIR = pathlib.Path(__file__).resolve().parent.parent / "dm_runtime"
@@ -1761,9 +1761,10 @@ _player = graphs.Player(lambda: _story.graphs_now(),
 _reported = set()
 
 
-def _guarded(stage):
-    """Run one stage of the tick. A bug, not a loading screen: say so once per kind of failure instead of hiding it,
-    and keep ticking."""
+def _guarded(stage, name=None):
+    """Run one stage of the tick and time it (ticker.report_text shows where a frame goes). A bug, not a loading
+    screen: say so once per kind of failure instead of hiding it, and keep ticking."""
+    started = time.perf_counter()
     try:
         stage()
     except Exception as err:
@@ -1772,6 +1773,7 @@ def _guarded(stage):
             _reported.add(key)
             traceback.print_exc()
             _story.results.append({"reason": "Spielleiter-Takt", "ok": False, "error": key[:300]})
+    ticker.record("story." + (name or stage.__name__.lstrip("_")), time.perf_counter() - started)
 
 
 def _tick(dt):
@@ -1780,17 +1782,17 @@ def _tick(dt):
     except RuntimeError:
         return  # no active world while loading
     # The dialogue player comes last and always runs: a conversation handed to Python must be driven.
-    for stage in (_story.on_tick, lambda: _keep_refusals(_story.state), lambda: _keep_bindings(_story.state),
-                  _player.on_tick):
-        _guarded(stage)
+    for name, stage in (("on_tick", _story.on_tick), ("refusals", lambda: _keep_refusals(_story.state)),
+                        ("bindings", lambda: _keep_bindings(_story.state)), ("dialogue", _player.on_tick)):
+        _guarded(stage, name)
 
 
 def start():
     """Safe to call repeatedly."""
+    ticker.every("dm.story")
     if getattr(gothic, "_dm_story_registered", False):
         return
     module = "dm.story"
-    gothic.on_tick(lambda dt: _module(module)._tick(dt))
     gothic._save_callbacks.append(lambda slot: _module(module)._story.save(slot))
     gothic._load_callbacks.append(lambda slot: _module(module)._story.load(slot))
     gothic._new_game_callbacks.append(lambda world: _module(module)._story.reset())

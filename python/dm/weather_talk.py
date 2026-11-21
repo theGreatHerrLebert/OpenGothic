@@ -223,18 +223,11 @@ def graphs():
     return out
 
 
-_next_look = 0.0
-
-
 def _tick(_dt):
-    global _next_look
     import random
     import time
     import gothic
     now = time.monotonic()
-    if now < _next_look:
-        return
-    _next_look = now + 2.0
     try:
         gothic.world.day
     except RuntimeError:
@@ -244,11 +237,8 @@ def _tick(_dt):
 
 def start():
     """Safe to call repeatedly."""
-    import gothic
-    if getattr(gothic, "_dm_weather_talk_registered", False):
-        return
-    gothic.on_tick(_tick)
-    gothic._dm_weather_talk_registered = True
+    from dm import ticker
+    ticker.every("dm.weather_talk", 2.0)
 
 
 if __name__ == "__main__":

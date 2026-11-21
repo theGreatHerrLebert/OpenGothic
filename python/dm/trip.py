@@ -780,16 +780,10 @@ def _block_save(gothic):
         gothic.trip.block_save(saving_blocked())
 
 
-_reported = set()
-
-
 def _report(err):
     """A bug, not a loading screen: said once per kind, so the log is not filled every frame."""
-    key = f"{type(err).__name__}: {err}"
-    if key not in _reported and len(_reported) < 50:
-        _reported.add(key)
-        import traceback
-        traceback.print_exception(type(err), err, err.__traceback__)
+    from dm import ticker
+    ticker.report("dm.trip", err)
 
 
 def _tick(_dt):
@@ -832,11 +826,8 @@ def _tick(_dt):
 
 def start_ticking():
     """Safe to call repeatedly."""
-    import gothic
-    if getattr(gothic, "_dm_trip_registered", False):
-        return
-    gothic.on_tick(lambda dt: sys.modules["dm.trip"]._tick(dt))
-    gothic._dm_trip_registered = True
+    from dm import ticker
+    ticker.every("dm.trip")
 
 
 # The story layer asks its extensions for topics, conversations and reactions; the trips are one.
