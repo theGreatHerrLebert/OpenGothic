@@ -25,6 +25,7 @@ MAX_CREATURES = 49  # variants 50 to 99
 RANGES = {"hp": (1, 5000), "strength": (0, 500), "dexterity": (0, 500), "level": (0, 100)}
 
 _found = {}         # creature id -> (world generation, Npc) found last
+_seen_dead = set()  # creatures seen dead since the game started: still dead when the hero is in another world
 
 
 class Problem(ValueError):
@@ -93,14 +94,24 @@ def check(args, state, attachable):
 def fold(args, state):
     known = state.setdefault("creatures", {})
     known[args["id"]] = {"like": args["like"].upper(), "name": args["name"], "look": args.get("look"),
-                         "variant": args.get("variant", VARIANT_BASE + len(known))}
+                         "variant": args.get("variant", VARIANT_BASE + len(known)), "world": args.get("world")}
+
+
+def _world_name():
+    try:
+        return getattr(gothic.world, "name", None)
+    except RuntimeError:
+        return None
 
 
 def assign_variants(ops, state):
-    """Each new creature in a plan gets the next free body variant, written into the operation so a load replays it."""
+    """Each new creature in a plan gets the next free body variant and the world it is spawned in, written into the
+    operation so a load replays it."""
     taken = {c["variant"] for c in state.get("creatures", {}).values()}
     out = []
     for op in ops:
+        if isinstance(op, dict) and op.get("op") == "spawn_creature" and "world" not in op and _world_name():
+            op = dict(op, world=_world_name())
         if isinstance(op, dict) and op.get("op") == "spawn_creature" and "variant" not in op:
             variant = next((v for v in range(VARIANT_BASE, VARIANT_BASE + MAX_CREATURES + 1) if v not in taken), None)
             if variant is not None:
@@ -181,6 +192,12 @@ def find(cid, state):
     return None
 
 
+def forget():
+    """Another game was loaded: what was found and seen dead belongs to the one before."""
+    _found.clear()
+    _seen_dead.clear()
+
+
 def rebind(state):
     for cid, entry in state.get("creatures", {}).items():
         npc = find(cid, state)
@@ -189,11 +206,20 @@ def rebind(state):
 
 
 def is_dead(cid, state):
-    """A creature that was spawned and can no longer be found counts as dead; one not spawned yet does not."""
-    if cid not in state.get("creatures", {}):
+    """A creature that was spawned and can no longer be found counts as dead; one not spawned yet does not. In another
+    world than its own it cannot be found either, and that says nothing: there it is dead only if it was seen dead."""
+    entry = state.get("creatures", {}).get(cid)
+    if entry is None:
         return False
+    here = _world_name()
+    if entry.get("world") and here and entry["world"] != here:
+        return cid in _seen_dead
     npc = find(cid, state)
-    return npc is None or npc.dead
+    if npc is None or npc.dead:
+        _seen_dead.add(cid)
+        return True
+    _seen_dead.discard(cid)
+    return False
 
 
 def is_target(cid, state, event):

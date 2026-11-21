@@ -404,6 +404,153 @@ def test_again_line():
         assert d.lines == [expected], d.lines
 
 
+def test_conditions_as_a_flag_or_a_list():
+    graph = {"start": "a", "nodes": {"a": {"line": "Hallo.", "choices": [
+        {"text": "Offen", "unless": ["told", "caught"], "ends": True},
+        {"text": "Wissend", "requires": "known", "ends": True},
+        {"text": "Tschüss", "ends": True}]}}}
+    assert graphs.validate(graph) is None
+    for name, value in (("unless", {"told": True}), ("requires", 3), ("unless", ["told", 1])):
+        bad = {"start": "a", "nodes": {"a": {"line": "x", "choices": [
+            {"text": "y", name: value, "ends": True}, {"text": "z", "ends": True}]}}}
+        assert name in graphs.validate(bad), (name, value)
+
+    flags = {}
+    d = fake.dialog
+
+    def offered():
+        d.reset()
+        player = graphs.Player(lambda: {"NOV_B": graph}, lambda n: None, lambda: flags)
+        d.who, d.opened, d.open = Npc("NOV_B"), True, True
+        for _ in range(3):
+            player.on_tick()
+        return d.choices
+
+    assert offered() == ["Offen", "Tschüss"]
+    flags["caught"] = True                      # any one of the list bars it
+    assert offered() == ["Tschüss"]
+    flags["known"] = True                       # a single flag as a string, not read letter by letter
+    assert offered() == ["Wissend", "Tschüss"]
+
+
+def test_a_bug_in_one_stage_does_not_starve_the_tick():
+    fake.world.__init__()
+    fake.dialog.__init__()
+    fake.player = types.SimpleNamespace(position=(0, 0, 0), busy=False, guild=0)
+    saved = fake.world.place_item, st._story, st._player
+    real_traceback, st.traceback = st.traceback, types.SimpleNamespace(print_exc=lambda: None)   # quiet, it is meant
+    try:
+        # A rule whose effect raises something no plan foresees fails once and is not tried again.
+        def wrong_type(*a, **k):
+            raise TypeError("count: expected int")
+        fake.world.place_item = wrong_type
+        s = st._story = st.Story()
+        s.generation = fake.world.generation
+        s.apply_plan({"reason": "r", "ops": [{"op": "add_rule", "id": "bad", "when": [],
+                                             "ops": [{"op": "place_item", "instance": "ITCLUE", "waypoint": "WP_1"}]}]})
+        s.queue.append({"reason": "queued", "ops": [{"op": "set_flag", "name": "later", "value": True}]})
+        s.on_tick()
+        s.on_tick()
+        assert s.state["rules"]["bad"]["failed"] and sum(1 for r in s.results if not r["ok"]) == 1
+        assert s.state["flags"].get("later")    # the queue behind the broken rule still ran
+
+        # A stage that raises is reported once, and the conversation is driven all the same.
+        driven = []
+        st._player = types.SimpleNamespace(on_tick=lambda: driven.append(1))
+        s._tick_topics = lambda: {}["missing"]
+        st._reported.clear()
+        before = len(s.results)
+        st._tick(16)
+        st._tick(16)
+        assert driven == [1, 1]
+        assert len(s.results) == before + 1 and "KeyError" in s.results[-1]["error"]
+    finally:
+        fake.world.place_item, st._story, st._player = saved
+        st._reported.clear()
+        st.traceback = real_traceback
+
+
+def test_placed_item_is_checked_and_never_left_half_made():
+    fake.world.__init__()
+    s = st.Story()
+    place = {"op": "place_item", "instance": "ITCLUE", "waypoint": "WP_1"}
+    for bad, word in ((dict(place, quest={"lines": ["a"]}), "description"), (dict(place, quest="x"), "description"),
+                      (dict(place, quest={"description": "d", "lines": "a"}), "lines"),
+                      (dict(place, count="2"), "count"), (dict(place, count=0), "count"),
+                      (dict(place, position=[1, 2]), "position"),
+                      ({"op": "give_item", "instance": "ITGOLD", "count": 1.5}, "count")):
+        try:
+            s.validate([bad])
+            raise AssertionError(f"accepted: {bad}")
+        except st.PlanError as err:
+            assert word in str(err), (word, err)
+    s.validate([dict(place, count=2, position=[1, 2.5, 3], quest={"description": "d", "lines": ["a"]})])
+
+    # The engine refuses the quest text after the item lies there: the item goes again.
+    saved = fake.world.place_item
+    try:
+        def refuse(*a):
+            raise RuntimeError("engine refused")
+
+        def place_item(instance, waypoint, count=1, position=None):
+            handle = saved(instance, waypoint, count, position)
+            handle.make_quest = refuse
+            return handle
+        fake.world.place_item = place_item
+        try:
+            s.apply_plan({"reason": "r", "ops": [dict(place, quest={"description": "d"})]})
+            raise AssertionError("applied")
+        except RuntimeError:
+            pass
+        assert fake.world.placed == [] and s.log == []
+    finally:
+        fake.world.place_item = saved
+
+
+def test_scene_that_does_not_open_is_given_up_by_the_clock():
+    fake.world.__init__()
+    fake.dialog.__init__()
+    w, d = fake.world, fake.dialog
+    fake.player = types.SimpleNamespace(position=(0, 0, 0), busy=False, guild=0)
+    started, clock = [], [100.0]
+    for n in w.npcs.values():
+        n.position, n.alive = (100, 0, 0), True
+        n.can_see_player = lambda: True
+        n.start_dialog = lambda who=n: started.append(who.instance)    # asked to talk, but the dialogue never opens
+    real = st.time
+    st.time = types.SimpleNamespace(monotonic=lambda: clock[0])
+    try:
+        for frames in (30, 2000):               # a slow machine and a fast one wait the same seconds
+            s = st.Story()
+            s.generation = w.generation
+            s.apply_plan({"reason": "r", "ops": [{"op": "add_scene", "id": "s", "npc": "PARLAN", "graph": GOOD}]})
+            del started[:]
+            s._tick_scenes()
+            assert started == ["PARLAN"]
+            for _ in range(frames):             # frames go by, the clock hardly moves
+                s._tick_scenes()
+            assert s.active_scene is not None
+            clock[0] += st.SCENE_OPEN_S + 0.1
+            s._tick_scenes()
+            assert s.active_scene is None
+            s._tick_scenes()
+            assert started == ["PARLAN"]        # not at once again
+            clock[0] += st.SCENE_RETRY_S + 0.1
+            s._tick_scenes()
+            assert started == ["PARLAN", "PARLAN"]
+    finally:
+        st.time = real
+
+
+def test_a_load_starts_clean():
+    s = st.Story()
+    s.weapon_drawn, s.narrator_quiet_until = True, 1e9
+    s.state_held["topic"] = 1
+    s.scene_retry["s"] = 1e9
+    s.reset()
+    assert s.weapon_drawn is None and s.narrator_quiet_until == 0.0 and s.state_held == {} and s.scene_retry == {}
+
+
 def test_scene_and_rule():
     fake.world.__init__()
     fake.dialog.__init__()
@@ -1433,7 +1580,7 @@ def test_plans_are_all_or_nothing_where_the_game_allows():
         del fake.daedalus.call, fake.journal
 
 
-for test in (test_items_with_a_use, test_carrier_pool, test_story_books, test_plans_are_all_or_nothing_where_the_game_allows, test_owed_aftercare_survives_a_save, test_topic_while_he_smokes, test_return_to_a_split_menu, test_items_of_our_own, test_item_with_a_model_of_its_own, test_give_xp, test_attack, test_npc_item, test_weather, test_refuse_talk, test_waited_for_pipe_is_reserved, test_handed_over_but_nothing_to_play, test_topics_extend_an_npc, test_trip_operation, test_rule_contents_are_checked_when_submitted, test_graph_validation, test_validation, test_apply_and_rollback, test_return_npc, test_conditional_choices, test_gamble, test_returns_to_menu, test_questions_are_asked_once, test_variant_line, test_variant_unless, test_again_line, test_scene_and_rule, test_rule_fires_on_perception, test_narration_waits_for_quiet, test_drawing_a_weapon_is_perceived,
+for test in (test_items_with_a_use, test_carrier_pool, test_story_books, test_plans_are_all_or_nothing_where_the_game_allows, test_owed_aftercare_survives_a_save, test_topic_while_he_smokes, test_return_to_a_split_menu, test_items_of_our_own, test_item_with_a_model_of_its_own, test_give_xp, test_attack, test_npc_item, test_weather, test_refuse_talk, test_waited_for_pipe_is_reserved, test_handed_over_but_nothing_to_play, test_topics_extend_an_npc, test_trip_operation, test_rule_contents_are_checked_when_submitted, test_graph_validation, test_validation, test_apply_and_rollback, test_return_npc, test_conditional_choices, test_gamble, test_returns_to_menu, test_questions_are_asked_once, test_variant_line, test_variant_unless, test_again_line, test_conditions_as_a_flag_or_a_list, test_a_bug_in_one_stage_does_not_starve_the_tick, test_placed_item_is_checked_and_never_left_half_made, test_scene_that_does_not_open_is_given_up_by_the_clock, test_a_load_starts_clean, test_scene_and_rule, test_rule_fires_on_perception, test_narration_waits_for_quiet, test_drawing_a_weapon_is_perceived,
              test_queue_waits_for_safe_point, test_save_load_does_not_reapply_world,
              test_player):
     test()

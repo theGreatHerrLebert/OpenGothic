@@ -35,10 +35,17 @@ MAX_STATES = 200000
 
 
 def _visible(choice, known):
-    required = choice.get("requires")
+    required = _flags(choice.get("requires"))
     if required and not any(f in known for f in required):
         return False
-    return choice.get("unless") not in known
+    return not any(f in known for f in _flags(choice.get("unless")))
+
+
+def _flags(value):
+    """One flag as a string or several as a list, as the dialogue player reads them (graph.flag_list)."""
+    if not value:
+        return []
+    return [value] if isinstance(value, str) else list(value)
 
 
 def _kept(teaches, relevant):
@@ -68,9 +75,8 @@ def _relevant_facts(plot, conversations):
         for node in graph["nodes"].values():
             relevant |= set(node.get("uses", []))
             for choice in node["choices"]:
-                relevant |= set(choice.get("uses", [])) | set(choice.get("requires", []))
-                if choice.get("unless"):
-                    relevant.add(choice["unless"])
+                relevant |= set(choice.get("uses", [])) | set(_flags(choice.get("requires")))
+                relevant |= set(_flags(choice.get("unless")))
     return relevant
 
 
@@ -167,9 +173,7 @@ def _references(plot, conversations):
             used |= set(node.get("uses", [])) | set(node.get("teaches", []))
             for choice in node["choices"]:
                 used |= set(choice.get("uses", [])) | set(choice.get("teaches", []))
-                used |= set(choice.get("requires", []))
-                if choice.get("unless"):
-                    used.add(choice["unless"])
+                used |= set(_flags(choice.get("requires"))) | set(_flags(choice.get("unless")))
     return {f"unknown fact: {fact}" for fact in used - set(facts)}
 
 

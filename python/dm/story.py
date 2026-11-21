@@ -22,6 +22,7 @@ import json
 import os
 import pathlib
 import time
+import traceback
 
 import gothic
 
@@ -36,7 +37,8 @@ SAVES_DIR = RUNTIME_DIR / "saves"
 HERO_GUILD_FLAGS = {"hero_mage": "GIL_KDF"}
 SCENE_RANGE = 450         # 100 units is about one metre
 UNSEEN_RANGE = 900        # a change this close to the player could be seen
-SCENE_OPEN_TICKS = 300    # give up on a scene that does not open, and retry later
+SCENE_OPEN_S = 10.0       # give up on a scene that does not open, and retry later
+SCENE_RETRY_S = 5.0       # and leave that scene alone this long before trying it again
 SAFE_TO_REMOVE = set(json.loads((pathlib.Path(__file__).parent / "safe_npcs.json").read_text()))
 
 
@@ -206,14 +208,40 @@ def _check_place(args, state):
         raise PlanError(f"not an item instance: {args['instance']}")
     if not gothic.world.has_waypoint(args["waypoint"]):
         raise PlanError(f"no such waypoint: {args['waypoint']}")
+    _check_count(args)
+    position = args.get("position")
+    if position is not None and not (isinstance(position, (list, tuple)) and len(position) == 3
+                                     and all(_is_number(v) for v in position)):
+        raise PlanError("place_item: position must be three numbers")
+    quest = args.get("quest")
+    if quest is not None:
+        if not isinstance(quest, dict) or not isinstance(quest.get("description"), str):
+            raise PlanError("place_item: quest needs a description")
+        lines = quest.get("lines", [])
+        if not isinstance(lines, list) or not all(isinstance(line, str) for line in lines):
+            raise PlanError("place_item: quest lines must be a list of strings")
+
+
+def _is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _check_count(args):
+    count = args.get("count", 1)
+    if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+        raise PlanError(f"{args.get('op', 'item')}: count must be a whole number of at least 1")
 
 
 def _world_place(args):
     item = gothic.world.place_item(args["instance"], args["waypoint"], args.get("count", 1), args.get("position"))
     quest = args.get("quest")
     if quest:
-        # the first row sits directly under the title, so it stays blank
-        item.make_quest(quest["description"], [""] + quest.get("lines", []))
+        try:
+            # the first row sits directly under the title, so it stays blank
+            item.make_quest(quest["description"], [""] + quest.get("lines", []))
+        except Exception:
+            item.remove()   # placed but not finished: the plan fails, so nothing of it may stay in the world
+            raise
     return item.remove
 
 
@@ -304,6 +332,7 @@ def _check_give(args, state):
     _require(args, "instance")
     if gothic.world.instance_kind(args["instance"]) != "item":
         raise PlanError(f"not an item instance: {args['instance']}")
+    _check_count(args)
 
 
 # Extensions: modules that bring their own content into the story layer without the story layer knowing them (the
@@ -1176,7 +1205,11 @@ class Story:
         self.generation = None
         self.active_scene = None
         self.scene_opened = False
-        self.scene_wait = 0
+        self.scene_deadline = 0.0
+        self.scene_retry = {}    # scene id -> when it may be tried again, after one that did not open
+        self.weapon_drawn = None   # unknown until the first look, so a load raises no draw
+        self.state_held = {}
+        self.narrator_quiet_until = 0.0
         self.topics_generation = None
         self.topics_shown = {}
         self.reserved = {}   # (scheme, x, z) of objects kept for the hero -> world generation it was set in
@@ -1330,6 +1363,7 @@ class Story:
 
     def reset(self):
         _narration.clear()  # lines queued in another save's timeline must not play in this one
+        creatures.forget()
         self.__init__()
 
     def save(self, slot):
@@ -1415,10 +1449,11 @@ class Story:
             if dialog.is_open():
                 self.scene_opened = True
                 return
-            self.scene_wait += 1
             if self.scene_opened:
                 self._end_scene(True)
-            elif self.scene_wait > SCENE_OPEN_TICKS:
+            elif time.monotonic() > self.scene_deadline:
+                # seconds, not frames: the same patience at any frame rate
+                self.scene_retry[self.active_scene[0]] = time.monotonic() + SCENE_RETRY_S
                 self._end_scene(False)
             return
         if dialog.partner() is not None or gothic.player.busy:
@@ -1426,6 +1461,8 @@ class Story:
         px, _, pz = gothic.player.position
         for scene_id, scene in self.state.get("scenes", {}).items():
             if scene["done"] or ended(self.state, scene_id) or not self._conditions(scene):
+                continue
+            if time.monotonic() < self.scene_retry.get(scene_id, 0.0):
                 continue
             if self._guild_excluded(scene):
                 continue
@@ -1441,7 +1478,7 @@ class Story:
             npc.start_dialog()
             self.active_scene = (scene_id, npc)
             self.scene_opened = False
-            self.scene_wait = 0
+            self.scene_deadline = time.monotonic() + SCENE_OPEN_S
             return
 
     def _timing_allows(self, rule):
@@ -1463,7 +1500,8 @@ class Story:
     def _weapon_events(self):
         """The game never raises its draw-weapon perception, so the hero's weapon state is polled instead."""
         drawn = getattr(gothic.player, "weapon", "none") != "none"
-        was, self.weapon_drawn = getattr(self, "weapon_drawn", drawn), drawn
+        was = drawn if self.weapon_drawn is None else self.weapon_drawn
+        self.weapon_drawn = drawn
         if drawn and not was:
             seen = [n.instance for n in gothic.world.npcs_near(WITNESS_RANGE) if n.alive and n.can_see_player()]
             return [{"kind": "drew_weapon", "actor": perceptions.PLAYER, "target": "", "item": "", "spell": -1, "seen_by": seen}]
@@ -1536,9 +1574,7 @@ class Story:
         if not own:
             return topic
         partner = gothic.dialog.partner()
-        held = getattr(self, "state_held", None)
-        if held is None:
-            held = self.state_held = {}
+        held = self.state_held
         key = topic_id or id(topic)
         if partner is None or partner.instance != topic["npc"]:
             held[key] = checks.all_hold(own)    # what he is doing now, remembered for when he talks
@@ -1622,8 +1658,10 @@ class Story:
                 self.results.append({"reason": plan["reason"], "ok": True})
             except NotReady:
                 continue   # tried again on a later tick
-            except (PlanError, RuntimeError, ValueError) as err:
-                self.results.append({"reason": plan["reason"], "ok": False, "error": str(err)})
+            except Exception as err:
+                # Anything at all: a rule that raised and was not marked failed would run again every frame.
+                self.results.append({"reason": plan["reason"], "ok": False,
+                                     "error": str(err) or type(err).__name__})
                 if not self.state["rules"][rule_id].get("fired"):
                     # Kept in the log, so a load does not try the broken rule again.
                     self._record(f"Regel gescheitert: {rule_id}",
@@ -1672,7 +1710,7 @@ class Story:
         if not _narration or gothic.dialog.partner() is not None or gothic.dialog.narrating():
             return
         now = time.monotonic()
-        if now < getattr(self, "narrator_quiet_until", 0.0):
+        if now < self.narrator_quiet_until:
             return
         line = _narration[0]
         wav, ms = voices.lookup(line["voice"], line["text"])
@@ -1687,27 +1725,29 @@ class Story:
             self.active_scene = None
             self.rebind()
 
-        self._track_hero()
-        self._take_perceptions()
-        self._tick_topics()
-        self._tick_reservations()
-        self._tick_narration()
+        # Each stage on its own: a bug in one must not starve the ones after it.
+        for stage in (self._track_hero, self._take_perceptions, self._tick_topics, self._tick_reservations,
+                      self._tick_narration, self._tick_scenes, self._tick_rules_and_cast, self._tick_queue):
+            _guarded(stage)
 
-        self._tick_scenes()
+    def _tick_rules_and_cast(self):
         if gothic.dialog.partner() is None:
-            self._tick_rules()
-            self._tick_cast()
+            _guarded(self._tick_rules)
+        if gothic.dialog.partner() is None:
+            _guarded(self._tick_cast)
 
-        if gothic.dialog.partner() is None and self.queue:
-            plan = self.queue.pop(0)
-            try:
-                self.apply_plan(plan)
-                self.results.append({"reason": plan["reason"], "ok": True})
-            except NotReady:
-                self.queue.append(plan)   # waits behind the rest, tried again on a later tick
-            except (PlanError, RuntimeError, ValueError) as err:
-                self.results.append({"reason": plan["reason"], "ok": False,
-                                     "error": str(err)})
+    def _tick_queue(self):
+        if gothic.dialog.partner() is not None or not self.queue:
+            return
+        plan = self.queue.pop(0)
+        try:
+            self.apply_plan(plan)
+            self.results.append({"reason": plan["reason"], "ok": True})
+        except NotReady:
+            self.queue.append(plan)   # waits behind the rest, tried again on a later tick
+        except Exception as err:
+            self.results.append({"reason": plan["reason"], "ok": False,
+                                 "error": str(err) or type(err).__name__})
 
 
 _story = Story()
@@ -1721,24 +1761,28 @@ _player = graphs.Player(lambda: _story.graphs_now(),
 _reported = set()
 
 
+def _guarded(stage):
+    """Run one stage of the tick. A bug, not a loading screen: say so once per kind of failure instead of hiding it,
+    and keep ticking."""
+    try:
+        stage()
+    except Exception as err:
+        key = f"{type(err).__name__}: {err}"
+        if key not in _reported and len(_reported) < 50:
+            _reported.add(key)
+            traceback.print_exc()
+            _story.results.append({"reason": "Spielleiter-Takt", "ok": False, "error": key[:300]})
+
+
 def _tick(dt):
     try:
         gothic.world.day   # needs a world, unlike the generation counter
     except RuntimeError:
         return  # no active world while loading
-    try:
-        _story.on_tick()
-        _keep_refusals(_story.state)
-        _keep_bindings(_story.state)
-        _player.on_tick()
-    except Exception as err:
-        # A bug, not a loading screen: say so once per kind of failure instead of hiding it, and keep ticking.
-        key = f"{type(err).__name__}: {err}"
-        if key not in _reported and len(_reported) < 50:
-            _reported.add(key)
-            import traceback
-            traceback.print_exc()
-            _story.results.append({"reason": "Spielleiter-Takt", "ok": False, "error": key[:300]})
+    # The dialogue player comes last and always runs: a conversation handed to Python must be driven.
+    for stage in (_story.on_tick, lambda: _keep_refusals(_story.state), lambda: _keep_bindings(_story.state),
+                  _player.on_tick):
+        _guarded(stage)
 
 
 def start():

@@ -84,7 +84,7 @@ addressed by rank, it checks `guild`. Excluding guilds with `not_guilds` is not 
 
 A graph has nodes with a `line` and `choices`; a node with `returns` goes back to an earlier menu after its line.
 One or two sentences per node; a longer speech is a chain of nodes. Choices carry `requires` (flags, any one is
-enough), `unless`, `checks`, `takes`/`gives` (`{"item": ..., "count": ...}`; a choice with `takes` appears only while the hero has the item),
+enough), `unless` (a flag or a list, any one bars it), `checks`, `takes`/`gives` (`{"item": ..., "count": ...}`; a choice with `takes` appears only while the hero has the item),
 `repeat` (asked again), and are otherwise asked once per story. A checked choice never counts as the way out of a node;
 every node needs an unconditional one. Nodes and choices declare the facts they `uses` and `teaches`; the hero may only
 say what the player knows. A first meeting needs an `again` line, and `variants` replace a line once a flag is set

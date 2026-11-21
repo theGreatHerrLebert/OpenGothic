@@ -511,9 +511,11 @@ class Trip:
                 gothic.dialog.trip_talk(False)
                 if gothic.dialog.is_open():
                     gothic.dialog.close()                  # nobody talks through a blackout: the partner stays behind
+                bed = None
                 if "in_world" not in cfg or gothic.world.has_waypoint(cfg["in_world"]):
-                    gothic.player.set_position(*(cfg["bed"] if "bed" in cfg
-                                                 else gothic.world.waypoint_position(cfg["waypoint"])))
+                    bed = cfg["bed"] if "bed" in cfg else gothic.world.waypoint_position(cfg["waypoint"])
+                if bed is not None:
+                    gothic.player.set_position(*bed)
                     gothic.world.set_time(cfg["hour"], 0)  # the next morning; NPCs go back to their routines
                 else:
                     b["elsewhere"] = True                  # another world: he comes to where he fell, nobody waits
@@ -766,17 +768,28 @@ _remark_at = [0.0]
 
 
 def saving_blocked():
-    """While a trip runs, a preacher's own sermon is on hold for the morning's, or someone waits on a bench for the
-    pipe the hero was given: a save would keep half of it, or keep him there."""
+    """While a trip runs, or a preacher's own sermon is on hold for the morning's: a save would keep half of it.
+    Someone waiting on a bench for the pipe the hero was given does not hold a save up: the engine writes his own
+    routine, not the wait (Npc::saveAiState)."""
     held = _after is not None and any(line.get("hushed") for line in _after[0])
-    story = getattr(sys.modules.get("dm.story"), "_story", None)
-    waiting = bool(getattr(story, "evicted", None))
-    return _current is not None or held or waiting
+    return _current is not None or held
 
 
 def _block_save(gothic):
     if hasattr(gothic.trip, "block_save"):
         gothic.trip.block_save(saving_blocked())
+
+
+_reported = set()
+
+
+def _report(err):
+    """A bug, not a loading screen: said once per kind, so the log is not filled every frame."""
+    key = f"{type(err).__name__}: {err}"
+    if key not in _reported and len(_reported) < 50:
+        _reported.add(key)
+        import traceback
+        traceback.print_exception(type(err), err, err.__traceback__)
 
 
 def _tick(_dt):
@@ -788,6 +801,8 @@ def _tick(_dt):
             tick_remarks(gothic, time.monotonic())
         except RuntimeError:
             pass                    # no world while loading
+        except Exception as err:
+            _report(err)
         _block_save(gothic)
         return
     try:
@@ -808,6 +823,10 @@ def _tick(_dt):
             _end(gothic)
     except RuntimeError:
         _end(gothic)                # no world while loading
+    except Exception as err:
+        # A trip that breaks ends: its look must not stay on the screen, nor saving stay blocked.
+        _report(err)
+        _end(gothic)
     _block_save(gothic)
 
 

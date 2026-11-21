@@ -96,6 +96,16 @@ def _tick(_dt):
             _restore(gothic)
     except RuntimeError:
         _current = None     # no world while loading; the new world starts without snow
+    except Exception:
+        # A bug: the snowfall ends instead of raising again every frame.
+        _current = None
+        import traceback
+        traceback.print_exc()
+        try:
+            gothic.weather.snow(0.0)
+            _restore(gothic)
+        except RuntimeError:
+            pass
 
 
 def _restore(gothic):

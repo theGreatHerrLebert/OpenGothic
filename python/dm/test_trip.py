@@ -687,6 +687,16 @@ assert blocks[-1] is True
 trip._current = None
 trip._tick(0.0)
 assert blocks[-1] is False
+# A trip that breaks ends: saving is free again and it is said once, not every frame.
+def _broken(g, now):
+    raise TypeError("a bug")
+said, real_report = [], trip._report
+trip._report = lambda err: said.append(err)
+trip._current = types.SimpleNamespace(generation=7, tick=_broken, profile="kriegsgesang")
+trip._tick(0.0)
+trip._tick(0.0)
+assert trip._current is None and blocks[-1] is False and len(said) == 1
+trip._report = real_report
 trip._after = [[{"npc": "X", "sermon": ["a"], "hushed": True}], 1e12, 7]
 sys.modules["gothic"].world = types.SimpleNamespace(generation=7, find_npc=lambda n: None)
 assert trip.saving_blocked()
@@ -756,11 +766,9 @@ assert said == waiting[0]["sermon"]
 assert all((trip.HEROLD["voice"], text) in trip.after_lines() for text in trip.herold_lines("sleeper")["sermon"])
 print("crier ok")
 
-# No saving while someone waits on a bench for the pipe the hero was given: a save would keep him there.
+# Someone waiting on a bench for the pipe the hero was given does not hold a save up: the engine saves his own routine.
 trip._current, trip._after = None, None
 sys.modules["dm.story"] = types.SimpleNamespace(_story=types.SimpleNamespace(evicted={("SMOKE", 1.0, 2.0): "CANTHAR"}))
-assert trip.saving_blocked()
-sys.modules["dm.story"]._story.evicted = {}
 assert not trip.saving_blocked()
 del sys.modules["dm.story"]
 print("bench save block ok")

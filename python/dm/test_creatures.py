@@ -131,4 +131,25 @@ assert wolf.variant == 50 and "WOL_BODY_V50.TGA" in registered
 ops = play_story.namespaced([WOLF, {"op": "add_rule", "id": "r", "when": [], "checks": [{"type": "npc_dead", "creature": "white_wolf"}],
                                     "ops": []}], "story_6")
 assert ops[0]["id"] == "story_6:white_wolf" and ops[1]["checks"][0]["creature"] == "story_6:white_wolf"
+# A creature belongs to the world it was spawned in: in another world it cannot be found, and that is not its death.
+World.name = "NEWWORLD.ZEN"
+st._story = u = st.Story()
+u.apply_plan({"reason": "r", "ops": [dict(WOLF, id="far", name="Ferner Wolf", look=None)]})
+far = fake.world.npcs[-1]
+assert u.log[0]["ops"][0]["world"] == "NEWWORLD.ZEN" and u.state["creatures"]["far"]["world"] == "NEWWORLD.ZEN"
+DEAD = [{"type": "npc_dead", "creature": "far"}]
+fake.world.npcs.remove(far)
+World.name = "OLDWORLD.ZEN"
+fake.world.generation += 1
+assert not checks.all_hold(DEAD)                    # the hero is elsewhere; the wolf lives on at home
+fake.world.npcs.append(far)
+World.name = "NEWWORLD.ZEN"
+fake.world.generation += 1
+assert not checks.all_hold(DEAD)
+far.dead = True
+assert checks.all_hold(DEAD)
+fake.world.npcs.remove(far)
+World.name = "OLDWORLD.ZEN"
+fake.world.generation += 1
+assert checks.all_hold(DEAD)                        # seen dead at home: still dead from here
 print("creatures ok")

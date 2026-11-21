@@ -14,7 +14,7 @@ A node's "variants" replace its line when a flag is set: [{"when": flag, "line":
 variant with "unless" (a flag or a list) is skipped while any of them is set, so a line that says what the hero did
 not do can check it.
 
-A choice can carry "requires" (flags, any one is enough) and "unless" (a flag),
+A choice can carry "requires" (flags, any one is enough) and "unless" (a flag or a list, any one bars it),
 so the hero can only say what the player has actually learned. Once asked, a question
 is gone for good, as in the original game, unless the choice sets "repeat". A node with "sets"
 may also have "again", a line used instead once that flag is already set. Every node needs
@@ -59,6 +59,19 @@ def _play_dice_sound():
             pass
 
 
+def flag_list(value):
+    """Flags are named as one string or as a list of them, everywhere: a choice, a variant, a scene, a rule."""
+    if not value:
+        return []
+    return [value] if isinstance(value, str) else list(value)
+
+
+def _flags_problem(value):
+    if value is None or isinstance(value, str):
+        return False
+    return not (isinstance(value, (list, tuple)) and all(isinstance(f, str) for f in value))
+
+
 def choice_targets(choice):
     """Where a choice can lead: its goto, and for a gamble also where losing goes."""
     out = [choice.get("goto")]
@@ -78,6 +91,9 @@ def validate(graph):
     for key, node in nodes.items():
         if not node.get("line"):
             return f"node has no line: {key}"
+        for variant in node.get("variants", []):
+            if _flags_problem(variant.get("unless")):
+                return f"variant's unless must be a flag or a list of flags: {key}"
         if node.get("returns"):
             if node["returns"] not in nodes:
                 return f"node returns nowhere: {key}"
@@ -90,6 +106,9 @@ def validate(graph):
         for choice in choices:
             if not choice.get("text"):
                 return f"choice has no text: {key}"
+            for name in ("requires", "unless"):
+                if _flags_problem(choice.get(name)):
+                    return f"choice's {name} must be a flag or a list of flags: {key}"
             if "dice" in choice:
                 dice = choice["dice"]
                 hero = dice.get("hero") if isinstance(dice, dict) else None
@@ -179,10 +198,7 @@ class Player:
         already = bool(flags) and known.get(flags[0])
         self.line = self.node["again"] if self.node.get("again") and already else self.node["line"]
         for variant in self.node.get("variants", []):
-            unless = variant.get("unless") or []
-            if isinstance(unless, str):
-                unless = [unless]
-            if known.get(variant["when"]) and not any(known.get(u) for u in unless):
+            if known.get(variant["when"]) and not any(known.get(u) for u in flag_list(variant.get("unless"))):
                 self.line = variant["line"]
                 break
         for flag in flags:
@@ -201,10 +217,10 @@ class Player:
         for choice in self.node["choices"]:
             if not choice.get("repeat") and flags.get(self._asked_flag(choice)):
                 continue
-            required = choice.get("requires")
+            required = flag_list(choice.get("requires"))
             if required and not any(flags.get(f) for f in required):
                 continue
-            if flags.get(choice.get("unless")):
+            if any(flags.get(f) for f in flag_list(choice.get("unless"))):
                 continue
             if not checks.all_hold(choice.get("checks")) or not checks.can_pay(choice):
                 continue
