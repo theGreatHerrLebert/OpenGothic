@@ -852,6 +852,46 @@ def test_narration_waits_for_quiet():
     del fake.dialog.narrating, fake.dialog.narrate
 
 
+def test_rule_that_answers_every_deed():
+    fake.world.__init__()
+    fake.dialog.__init__()
+    w = fake.world
+    fake.player = types.SimpleNamespace(position=(0, 0, 0), given=[], busy=False, guild=0,
+                                        give_item=lambda i, c=1: fake.player.given.append((i, c)))
+    s = st.Story()
+    s.generation = w.generation
+    took = {"event": "took_item", "item": "ITGOLD"}
+    s.apply_plan({"reason": "r", "ops": [
+        {"op": "add_rule", "id": "by_day", "when": [], "unless": "night", "on": took, "again": True,
+         "ops": [{"op": "give_item", "instance": "ITSNOW"}]},
+        {"op": "add_rule", "id": "by_night", "when": ["night"], "on": took, "again": True,
+         "ops": [{"op": "give_item", "instance": "ITTHUNDER"}]}]})
+    deed = dict(kind="took_item", actor="PLAYER", target="", item="ITGOLD", spell=-1, seen_by=[])
+    for _ in range(3):
+        w.perceived = [deed]
+        s.on_tick()
+        s.on_tick()                      # no deed in between: nothing more
+    assert fake.player.given == [("ITSNOW", 1)] * 3
+    # The other rule never heard those deeds: when its hour comes it answers only what happens then.
+    s.state["flags"]["night"] = True
+    s.on_tick()
+    assert fake.player.given == [("ITSNOW", 1)] * 3
+    w.perceived = [deed]
+    s.on_tick()
+    assert fake.player.given[-1] == ("ITTHUNDER", 1) and len(fake.player.given) == 4
+    # A save keeps it waiting, not spent.
+    s.save("again")
+    t = st.Story()
+    t.load("again")
+    t.generation = w.generation
+    assert not t.state["rules"]["by_night"]["fired"] and not t.state["rules"]["by_night"]["perceived"]
+    w.perceived = [deed]
+    t.on_tick()
+    assert len(fake.player.given) == 5
+    rejected(s, [{"op": "add_rule", "id": "x", "when": [], "again": True, "ops": []}], "needs a deed")
+    rejected(s, [{"op": "add_rule", "id": "x", "when": [], "on": took, "again": "yes", "ops": []}], "true or false")
+
+
 def test_rule_fires_on_perception():
     fake.world.__init__()
     fake.dialog.__init__()
@@ -1580,7 +1620,7 @@ def test_plans_are_all_or_nothing_where_the_game_allows():
         del fake.daedalus.call, fake.journal
 
 
-for test in (test_items_with_a_use, test_carrier_pool, test_story_books, test_plans_are_all_or_nothing_where_the_game_allows, test_owed_aftercare_survives_a_save, test_topic_while_he_smokes, test_return_to_a_split_menu, test_items_of_our_own, test_item_with_a_model_of_its_own, test_give_xp, test_attack, test_npc_item, test_weather, test_refuse_talk, test_waited_for_pipe_is_reserved, test_handed_over_but_nothing_to_play, test_topics_extend_an_npc, test_trip_operation, test_rule_contents_are_checked_when_submitted, test_graph_validation, test_validation, test_apply_and_rollback, test_return_npc, test_conditional_choices, test_gamble, test_returns_to_menu, test_questions_are_asked_once, test_variant_line, test_variant_unless, test_again_line, test_conditions_as_a_flag_or_a_list, test_a_bug_in_one_stage_does_not_starve_the_tick, test_placed_item_is_checked_and_never_left_half_made, test_scene_that_does_not_open_is_given_up_by_the_clock, test_a_load_starts_clean, test_scene_and_rule, test_rule_fires_on_perception, test_narration_waits_for_quiet, test_drawing_a_weapon_is_perceived,
+for test in (test_items_with_a_use, test_carrier_pool, test_story_books, test_plans_are_all_or_nothing_where_the_game_allows, test_owed_aftercare_survives_a_save, test_topic_while_he_smokes, test_return_to_a_split_menu, test_items_of_our_own, test_item_with_a_model_of_its_own, test_give_xp, test_attack, test_npc_item, test_weather, test_refuse_talk, test_waited_for_pipe_is_reserved, test_handed_over_but_nothing_to_play, test_topics_extend_an_npc, test_trip_operation, test_rule_contents_are_checked_when_submitted, test_graph_validation, test_validation, test_apply_and_rollback, test_return_npc, test_conditional_choices, test_gamble, test_returns_to_menu, test_questions_are_asked_once, test_variant_line, test_variant_unless, test_again_line, test_conditions_as_a_flag_or_a_list, test_a_bug_in_one_stage_does_not_starve_the_tick, test_placed_item_is_checked_and_never_left_half_made, test_scene_that_does_not_open_is_given_up_by_the_clock, test_a_load_starts_clean, test_scene_and_rule, test_rule_that_answers_every_deed, test_rule_fires_on_perception, test_narration_waits_for_quiet, test_drawing_a_weapon_is_perceived,
              test_queue_waits_for_safe_point, test_save_load_does_not_reapply_world,
              test_player):
     test()

@@ -100,7 +100,7 @@ A line from off-screen, queued until no conversation runs.
 
 ### `add_rule`
 
-Waits for flags (when), live checks and optionally a deed (on), then runs its operations once.
+Waits for flags (when), live checks and optionally a deed (on), then runs its operations once. With again (true, and only with on) it answers every such deed that happens while its conditions hold, not only the first.
 
 ```json
 {"op": "add_rule", "id": "slain", "when": [], "on": {"event": "killed", "creature": "white_wolf"}, "ops": [{"op": "set_flag", "name": "wolf_dead", "value": true}]}

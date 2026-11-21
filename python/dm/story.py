@@ -301,6 +301,10 @@ def _check_rule(args, state):
     if args["id"] in state.setdefault("rules", {}):
         raise PlanError(f"rule already exists: {args['id']}")
     _require_checks(args)
+    if args.get("again") is not None and not isinstance(args["again"], bool):
+        raise PlanError("add_rule again is true or false")
+    if args.get("again") and not args.get("on"):
+        raise PlanError("a rule that fires again needs a deed to wait for (on): each deed is answered once")
     for op in args["ops"]:
         check_contents(op)
 
@@ -308,7 +312,7 @@ def _check_rule(args, state):
 def _fold_rule(args, state):
     state.setdefault("rules", {})[args["id"]] = {
         "when": args["when"], "unless": args.get("unless"), "ops": args["ops"], "fired": False, "checks": args.get("checks", []),
-        "on": args.get("on"), "perceived": False,
+        "on": args.get("on"), "perceived": False, "again": bool(args.get("again")),
         "after_night_of": args.get("after_night_of"), "unseen_by_near": args.get("unseen_by_near"),
         "unseen_range": args.get("unseen_range", UNSEEN_RANGE),
     }
@@ -325,7 +329,11 @@ def _check_fire_rule(args, state):
 
 
 def _fold_fire_rule(args, state):
-    state["rules"][args["id"]]["fired"] = True
+    rule = state["rules"][args["id"]]
+    if rule.get("again"):
+        rule["perceived"] = False   # it has answered this deed and waits for the next one
+    else:
+        rule["fired"] = True
 
 
 def _check_give(args, state):
