@@ -390,6 +390,16 @@ and `vinos_flucht` (Vino drinking at the crossroads after his escape: the game h
 5. Derived layer, SQLite + FTS5 build with manifest; quote guard.
 6. MCP tools `kb_search`, `kb_place`, `kb_gaps`; gates in A5 pass.
 
+Step 5 as built (2026-12-16, `kb_build.py`, `quote_guard.py`): the checker runs first; authoring errors stop the build,
+while corpus drift (a cited line, info, function or NPC gone, a placed object no longer resolving, a changed speaker)
+flags the claim `needs_review` and the build goes on. Line drift is judged against `dm_runtime/kb/accepted_lines.json`
+(the hash of each cited line as a curator last accepted it), not against the previous build, so a flag stays until
+`kb_build.py --accept <claim>`. Fingerprints (corpus, GOTHIC.DAT, extractor and its helpers, schema, places, claim
+files, accepted lines) are taken before reading and compared again before the atomic swap. Derived: guild membership,
+routines as `scheduled_at` (an NPC inserted only by dialogue takes the world that has the waypoint), container
+contents, quest links merged per quest variable. Only curated claims are ranked by FTS; derived rows are reached by
+SQL. Faction names in German live in the vocabulary for search.
+
 ## Risks and open questions
 
 - **Conditions mostly stay unknown.** Many swaps hang on script guards that only a live game can answer. The KB is
