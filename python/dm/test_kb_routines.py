@@ -93,6 +93,15 @@ def extractor_checks(routines):
     events = routines.events_from(SYNTHETIC_CALLS, entry="B_ENTER_X_KAPITEL_2", chapter=2)
     assert len([e for e in events if e["routine"] == "ELSEWHERE"]) == 2, events
 
+    # an if/else around the same switch is no condition, but only for neighbours: "A if C; B; A if !C" keeps order
+    def switch(routine, guards):
+        return {"op": "routine", "npc": "N", "routine": routine, "source": {"kind": "chapter", "id": "S"}, "path": ["S"],
+                "chapter": 1, "world": "W", "guards": guards, "guarded": bool(guards)}
+    pair = routines.collapse_guard_pairs([switch("A", ["(C)"]), switch("A", ["!(C)"])])
+    assert [(e["routine"], e["guarded"]) for e in pair] == [("A", False)], pair
+    apart = routines.collapse_guard_pairs([switch("A", ["(C)"]), switch("B", []), switch("A", ["!(C)"])])
+    assert [(e["routine"], e["guarded"]) for e in apart] == [("A", True), ("B", False), ("A", True)], apart
+
     data = routines.extract_from_dumps(MECHANICS)
     for case in FIXTURES["cases"]:
         got = data[case["npc"]]
@@ -121,6 +130,12 @@ def extractor_checks(routines):
                 ids = {u["source"].get("choice") or u["source"]["id"] for u in answer["unless"]}
                 expected = set(query["unless"])
                 assert expected <= ids and (not case.get("complete") or ids == expected), (case["id"], ids)
+            if "bodies" in query:
+                assert [b["wp"] for b in answer["bodies"]] == query["bodies"], (case["id"], answer["bodies"])
+            if "no_unless_from" in query:
+                dialogues = json.loads((MECHANICS / "dialogues.json").read_text(encoding="utf-8"))
+                owners = {d["id"]: d.get("npc") for d in dialogues}
+                assert not [u for u in answer["unless"] if owners.get(u["source"]["id"]) in query["no_unless_from"]], case["id"]
             if "possible" in query:
                 assert answer["possible"] == query["possible"], (case["id"], answer["possible"])
 

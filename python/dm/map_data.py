@@ -20,6 +20,7 @@ import zlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import depmap as dm  # noqa: E402
 import quest_mine as qm  # noqa: E402
+import routines as routine_history  # noqa: E402
 import voices  # noqa: E402
 from bake_voices import read_vdf_index  # noqa: E402
 
@@ -172,6 +173,7 @@ def build(game):
 
     npcs = read_npcs(program)
     aliases = read_aliases(program)
+    history = routine_history.extract_from_dumps(program=program)  # guarded and dialogue switches, see routines.py
 
     def instance_of(name):
         name = aliases.get(name, name)
@@ -200,22 +202,26 @@ def build(game):
         people = []
         for instance, spawn in sorted(present.items()):
             fields = npcs[instance]
-            npc_id = fields.get("id", "")
+            npc_id = history[instance]["id"] if instance in history else fields.get("id", "")
             start = fields["daily_routine"].upper()
-            by_chapter = {}
+            by_chapter, groups = {}, {}
             leaves = removed.get(instance)
             for chapter in CHAPTERS:
                 if chapter < spawn["chapter"]:
                     continue
                 if leaves and not leaves["conditions"] and chapter >= leaves["chapter"]:
                     break  # removed for good when the player enters this chapter
-                later = [c for c in swaps.get(instance, {}) if c <= chapter]
-                by_chapter[chapter] = f"RTN_{swaps[instance][max(later)]}_{npc_id}" if later else start
+                answer = routine_history.query(history, instance, world, chapter, 0) if instance in history else {}
+                if answer.get("routine"):  # the sure or default routine; a guarded switch no longer counts as sure
+                    by_chapter[chapter], groups[chapter] = f"RTN_{answer['routine']}_{npc_id}", answer["group"]
+                else:
+                    later = [c for c in swaps.get(instance, {}) if c <= chapter]
+                    by_chapter[chapter] = f"RTN_{swaps[instance][max(later)]}_{npc_id}" if later else start
             used = set(by_chapter.values())
             own = sorted(name for name in routines if name.endswith(f"_{npc_id}") and npc_id)
             people.append({"instance": instance, "name": fields.get("name", instance), "guild": fields.get("guild", ""),
                            "id": npc_id, "voice": fields.get("voice", ""), "type": fields.get("npctype", ""),
-                           "spawn": spawn, "routines": by_chapter, "leaves": leaves,
+                           "spawn": spawn, "routines": by_chapter, "groups": groups, "leaves": leaves,
                            "schedules": {name: schedule(routines.get(name, []), waypoints) for name in used},
                            "other_routines": [name for name in own if name not in used]})
         own_maps = [m for m in maps if m["world"] == world]

@@ -547,7 +547,81 @@
           "guarded": false
         }
       ],
-      "complete": false
+      "complete": false,
+      "queries": [
+        {
+          "chapter": 1,
+          "minute": 720,
+          "group": "holds",
+          "bodies": [
+            "NW_FARM1_BANDITS_CAVE_06",
+            "NW_CITY_SMFOREST_07"
+          ],
+          "why": "a creature has no routine: each body answers for itself"
+        }
+      ]
+    },
+    {
+      "id": "sld_821_local_alias",
+      "why": "A helper function names the mercenary by a local variable (FN.VAR = HLP_GETNPC(...)) before switching his routine; the switch must not be lost. The developers' StoryHelper reaches the same helper and is marked debug.",
+      "npc": "SLD_821_SOELDNER",
+      "world": "NEWWORLD.ZEN",
+      "complete": false,
+      "events": [
+        {
+          "routine": "RODWEG",
+          "source": {
+            "kind": "dialogue",
+            "id": "DIA_PYROKAR_KAP3_READY"
+          },
+          "path": [
+            "DIA_PYROKAR_KAP3_READY",
+            "B_NPC_ISALIVECHECK"
+          ],
+          "guarded": true
+        },
+        {
+          "routine": "RODWEG",
+          "source": {
+            "kind": "dialogue",
+            "id": "DIA_GAROND_SUCCESS"
+          },
+          "path": [
+            "DIA_GAROND_SUCCESS",
+            "B_NPC_ISALIVECHECK"
+          ],
+          "guarded": true
+        },
+        {
+          "routine": "RODWEG",
+          "source": {
+            "kind": "dialogue",
+            "id": "DIA_DRAGONTALK_MAIN_4"
+          },
+          "path": [
+            "DIA_DRAGONTALK_MAIN_4",
+            "B_NPC_ISALIVECHECK"
+          ],
+          "guarded": true
+        }
+      ],
+      "queries": [
+        {
+          "chapter": 4,
+          "minute": 720,
+          "group": "default",
+          "routine": "START",
+          "unless": [
+            "DIA_PYROKAR_KAP3_READY",
+            "DIA_GAROND_SUCCESS",
+            "DIA_DRAGONTALK_MAIN_4"
+          ],
+          "no_unless_from": [
+            "SH",
+            "SH_OLDWORLD"
+          ]
+        }
+      ]
     }
   ]
 }
