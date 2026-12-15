@@ -294,5 +294,22 @@
     "teleportsteine": "die alten Teleportsteine der Erbauer und ihre Höhlen",
     "wettsaufen": "Rukhars Wettsaufen in der Taverne",
     "orlans_spruchrollen": "die Spruchrollen, die Orlan dem Weinboten anbietet, und woher sie stammen"
+  },
+  "factions": {
+    "GIL_NONE": "ohne Gilde",
+    "GIL_PAL": "Paladine, Ritter des Königs",
+    "GIL_MIL": "Miliz, Stadtwache",
+    "GIL_VLK": "Bürger der Stadt",
+    "GIL_KDF": "Feuermagier, Magier des Innos",
+    "GIL_NOV": "Novizen des Klosters",
+    "GIL_KDW": "Wassermagier, Magier des Adanos",
+    "GIL_SLD": "Söldner auf Onars Hof",
+    "GIL_DJG": "Drachenjäger",
+    "GIL_BAU": "Bauern und Knechte",
+    "GIL_BDT": "Banditen",
+    "GIL_PIR": "Piraten",
+    "GIL_DMT": "Suchende, schwarze Magier in Kutten",
+    "GIL_OUT": "Ausgestoßene",
+    "GIL_STRF": "Sträflinge"
   }
 }
