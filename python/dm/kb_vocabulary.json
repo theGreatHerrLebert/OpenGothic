@@ -1,0 +1,53 @@
+{
+  "about": "The knowledge base's fixed vocabulary (docs/plan-knowledge-base.md §1, §2, A4). Adding a predicate, group or topic is a reviewed change to this file. Entity types: npc, faction, group, item, wp, place, zone, quest, topic, ref (a placed object given by world, kind, instance or name, and position). 'value' as object type means a literal.",
+  "assertions": {
+    "fact": "true in the world as far as the corpus shows; needs line, info, script or placement provenance",
+    "reported": "someone said it; holder is the speaker; says nothing about truth",
+    "belief": "the holder holds it true; may be false and may name the claim it contradicts",
+    "hypothesis": "an author's interpretation, not established",
+    "invention": "made up by us; never presented as canon"
+  },
+  "provenance_kinds": {
+    "line": "a spoken line key, with its speaker",
+    "info": "a dialogue info's condition or effect",
+    "script": "an operation in a script function",
+    "placement": "an object placed in a world (world.jsonl), given as a ref",
+    "interpretation": "an author's reading; lists its basis",
+    "outside": "lore from outside this corpus; basis is empty"
+  },
+  "fact_provenance": ["line", "info", "script", "placement"],
+  "statuses": ["active", "needs_review", "stale", "retracted"],
+  "predicates": {
+    "is": {"subject": ["npc", "item", "place", "group", "ref"], "object": ["value"], "about": "an attribute: role, trait, state"},
+    "member_of": {"subject": ["npc"], "object": ["faction", "group"]},
+    "scheduled_at": {"subject": ["npc"], "object": ["wp"], "derived_only": true, "about": "a routine sends the NPC there for an activity; never presence"},
+    "initially_contains": {"subject": ["ref", "place", "zone"], "object": ["item", "ref"], "derived_only": true},
+    "associated_with_quest": {"subject": ["npc", "item", "place"], "object": ["quest"], "derived_only": true},
+    "located_in": {"subject": ["ref", "wp", "place"], "object": ["place", "zone"]},
+    "serves": {"subject": ["npc"], "object": ["npc", "faction", "group"]},
+    "works_for": {"subject": ["npc"], "object": ["npc", "faction"]},
+    "trades_with": {"subject": ["npc"], "object": ["npc", "faction", "group"]},
+    "guards": {"subject": ["npc", "faction"], "object": ["item", "place", "ref", "topic"], "about": "keeps something under lock or watch"},
+    "owns": {"subject": ["npc", "faction"], "object": ["item", "place", "ref"]},
+    "owes": {"subject": ["npc"], "object": ["npc", "faction"]},
+    "fears": {"subject": ["npc"], "object": ["npc", "faction", "group", "topic"]},
+    "respects": {"subject": ["npc"], "object": ["npc", "faction", "group"]},
+    "despises": {"subject": ["npc"], "object": ["npc", "faction", "group"]},
+    "distrusts": {"subject": ["npc"], "object": ["npc", "faction", "group"]},
+    "rivals": {"subject": ["npc"], "object": ["npc"]},
+    "suspects": {"subject": ["npc"], "object": ["npc", "faction", "group"], "about": "suspects them of something the text names"},
+    "protects": {"subject": ["npc"], "object": ["npc", "place", "group"]},
+    "knows": {"subject": ["npc"], "object": ["npc"], "about": "is acquainted with"},
+    "knows_about": {"subject": ["npc"], "object": ["topic", "item", "place", "quest", "npc"]},
+    "kin_of": {"subject": ["npc"], "object": ["npc"]},
+    "wants": {"subject": ["npc"], "object": ["item", "npc", "place", "topic", "value"]}
+  },
+  "groups": {
+    "stadtobere": "die Herren im oberen Viertel der Stadt",
+    "ring_des_wassers": "der geheime Bund der Wassermagier und ihrer Vertrauten"
+  },
+  "topics": {
+    "teleportsteine": "die alten Teleportsteine der Erbauer und ihre Höhlen",
+    "wettsaufen": "Rukhars Wettsaufen in der Taverne"
+  }
+}

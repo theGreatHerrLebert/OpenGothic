@@ -321,6 +321,9 @@ working; new fields (`events`, `y`, groups) sit beside them. The viewer shows th
   object belongs to the place if it lies within that radius of any of its waypoints, 3D distance.
 - **Freshness:** tools refuse to answer when the manifest's corpus, schema or extractor version differs from the
   current files, or claim files are newer than the index. `needs_review` claims are returned, marked, never as `fact`.
+- **Vocabulary** lives in `python/dm/kb_vocabulary.json` (predicates with allowed subject and object types, groups,
+  topics). Step 3 added `guards` (keeps something under lock or watch: the narrow form of the §1 example) and
+  `located_in`; `scheduled_at`, `initially_contains` and `associated_with_quest` are derived only, never hand-written.
 - **Vocabulary:** add `initially_carries` only when an inventory extractor exists (npcs.json has no inventories);
   deferred.
 - **Search scope:** structured questions go to `kb_place` and SQL filters; FTS ranks only free-text lookup. A lookup
