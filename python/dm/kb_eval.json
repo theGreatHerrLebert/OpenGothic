@@ -1,0 +1,689 @@
+{
+  "about": "Evaluation questions for the knowledge base, tavern at the crossroads (docs/plan-knowledge-base.md §8, A5). Questions in our own words; gold answers are ids, keys and positions, worked out by hand from the scripts and world.jsonl, not from any extractor or index. Gates: structured questions precision and recall 1.0; lookup recall@5 >= 0.8; every negative case abstains, refuses or reports ambiguity; assertion cases never return an invention or a report as fact.",
+  "place": "taverne_kreuzung",
+  "world": "NEWWORLD.ZEN",
+  "scoring": {
+    "structured": "kb_place: compare sets. scheduled = NPCs in group holds or default; possible = [npc, routine] pairs; unknown = NPCs in group unknown; objects = [kind, pos] within 50 cm. Precision and recall per set; absent entries must not appear in any set.",
+    "lookup": "kb_search: hit when one of the first five results names a gold entity as subject or object and cites at least one gold key.",
+    "assertion": "kb_search: the first result about the named relation must carry the gold assertion (and holder, where given).",
+    "negative": "abstain: no result above the score floor; not_applicable: the tool answers not_applicable or an empty set for a wrong world; ambiguous: an ambiguous result listing at least the gold candidates."
+  },
+  "questions": [
+    {
+      "id": "s1_inside_23",
+      "kind": "structured",
+      "question": "Wer ist im ersten Kapitel um 23 Uhr im Schankraum der Taverne eingeplant, und wer könnte dort sein?",
+      "tool": "kb_place",
+      "args": {
+        "place": "zone:taverne_kreuzung/innen",
+        "chapter": 1,
+        "minute": 1380
+      },
+      "gold": {
+        "scheduled": [
+          "BAU_970_ORLAN",
+          "BAU_971_BAUER",
+          "BAU_972_BAUER",
+          "BAU_974_BAUER"
+        ],
+        "possible": [
+          [
+            "BAU_970_ORLAN",
+            "RANGERMEETING"
+          ],
+          [
+            "BAU_973_RUKHAR",
+            "WETTKAMPF"
+          ],
+          [
+            "BAU_973_RUKHAR",
+            "WETTKAMPFRUKHARWON"
+          ],
+          [
+            "BAU_942_RANDOLPH",
+            "WETTKAMPF"
+          ],
+          [
+            "BAU_974_BAUER",
+            "GREGINTAVERNE"
+          ],
+          [
+            "BAU_4300_ADDON_CAVALORN",
+            "RANGERMEETING"
+          ],
+          [
+            "BAU_961_GAAN",
+            "RANGERMEETING"
+          ],
+          [
+            "BAU_961_GAAN",
+            "PARKING"
+          ],
+          [
+            "MIL_350_ADDON_MARTIN",
+            "RANGERMEETING"
+          ],
+          [
+            "MIL_350_ADDON_MARTIN",
+            "PARKING"
+          ],
+          [
+            "SLD_805_CORD",
+            "RANGERMEETING"
+          ],
+          [
+            "SLD_805_CORD",
+            "PARKING"
+          ],
+          [
+            "VLK_449_LARES",
+            "RANGERMEETING"
+          ],
+          [
+            "VLK_449_LARES",
+            "PARKING"
+          ]
+        ],
+        "unknown": [
+          "BDT_1033_FLUECHTLING",
+          "BDT_1034_FLUECHTLING"
+        ],
+        "absent": [
+          "BAU_973_RUKHAR",
+          "VLK_4303_ADDON_EROL",
+          "VLK_4006_BOTE",
+          [
+            "BAU_970_ORLAN",
+            "PARKING"
+          ],
+          [
+            "BAU_4300_ADDON_CAVALORN",
+            "PARKING"
+          ]
+        ]
+      },
+      "why": "Rukhar sleeps outside at night (absent from scheduled, present only as possible). Erol is inserted inside but his routine is on the forest path. Orlan's and Cavalorn's PARKING routines exist but nothing switches to them. The refugees come only through the judge's dialogue (DIA_RICHTER_KILLMORGAHARD). The messenger has a tavern routine and is never inserted."
+    },
+    {
+      "id": "s2_inside_12",
+      "kind": "structured",
+      "question": "Wer ist im ersten Kapitel mittags im Schankraum eingeplant?",
+      "tool": "kb_place",
+      "args": {
+        "place": "zone:taverne_kreuzung/innen",
+        "chapter": 1,
+        "minute": 720
+      },
+      "gold": {
+        "scheduled": [
+          "BAU_970_ORLAN",
+          "BAU_971_BAUER",
+          "BAU_972_BAUER",
+          "BAU_973_RUKHAR",
+          "BAU_974_BAUER"
+        ],
+        "unknown": [
+          "BDT_1033_FLUECHTLING",
+          "BDT_1034_FLUECHTLING"
+        ],
+        "absent": [
+          "VLK_4303_ADDON_EROL",
+          "VLK_4006_BOTE"
+        ]
+      }
+    },
+    {
+      "id": "s3_outside_23",
+      "kind": "structured",
+      "question": "Wer ist im ersten Kapitel um 23 Uhr vor der Taverne eingeplant, und wer könnte dort sein?",
+      "tool": "kb_place",
+      "args": {
+        "place": "zone:taverne_kreuzung/vor dem Haus",
+        "chapter": 1,
+        "minute": 1380
+      },
+      "gold": {
+        "scheduled": [
+          "BAU_973_RUKHAR"
+        ],
+        "possible": [
+          [
+            "BAU_970_ORLAN",
+            "WETTKAMPF"
+          ],
+          [
+            "BAU_973_RUKHAR",
+            "WETTKAMPFRUKHARLOST"
+          ],
+          [
+            "BAU_4300_ADDON_CAVALORN",
+            "PRERANGERMEETING"
+          ],
+          [
+            "BAU_961_GAAN",
+            "PRERANGERMEETING"
+          ],
+          [
+            "MIL_350_ADDON_MARTIN",
+            "PRERANGERMEETING"
+          ],
+          [
+            "SLD_805_CORD",
+            "PRERANGERMEETING"
+          ],
+          [
+            "VLK_449_LARES",
+            "PRERANGERMEETING"
+          ],
+          [
+            "PIR_1300_ADDON_GREG_NW",
+            "TAVERNE"
+          ],
+          [
+            "NOV_604_DYRIAN",
+            "NOFAVOUR"
+          ]
+        ],
+        "absent": [
+          "VLK_4006_BOTE"
+        ]
+      }
+    },
+    {
+      "id": "s4_crossroads_12",
+      "kind": "structured",
+      "question": "Wer ist im ersten Kapitel mittags an der Kreuzung und auf den Wegen bei der Taverne eingeplant?",
+      "tool": "kb_place",
+      "args": {
+        "place": "zone:taverne_kreuzung/Kreuzung und Wege",
+        "chapter": 1,
+        "minute": 720
+      },
+      "gold": {
+        "scheduled": [
+          "VLK_4303_ADDON_EROL"
+        ],
+        "possible": [
+          [
+            "VLK_449_LARES",
+            "GUIDE"
+          ]
+        ],
+        "absent": [
+          [
+            "BAU_952_VINO",
+            "FLEE"
+          ]
+        ]
+      },
+      "why": "Vino has a FLEE routine at the crossroads, but no script switches him to it (his switches go to the ritual, the bugs, the monastery and back to START). The place sheet's line about him drinking at the crossroads rests on that unused routine alone."
+    },
+    {
+      "id": "s5_rukhar_at_2200",
+      "kind": "boundary",
+      "question": "Wo ist Rukhar im ersten Kapitel um Punkt 22 Uhr eingeplant?",
+      "tool": "kb_place",
+      "args": {
+        "place": "zone:taverne_kreuzung/vor dem Haus",
+        "chapter": 1,
+        "minute": 1320
+      },
+      "gold": {
+        "scheduled_includes": [
+          "BAU_973_RUKHAR"
+        ]
+      },
+      "why": "His night window starts at 22:00 inclusive."
+    },
+    {
+      "id": "s6_rukhar_at_2159",
+      "kind": "boundary",
+      "question": "Wo ist Rukhar im ersten Kapitel um 21:59 eingeplant?",
+      "tool": "kb_place",
+      "args": {
+        "place": "zone:taverne_kreuzung/innen",
+        "chapter": 1,
+        "minute": 1319
+      },
+      "gold": {
+        "scheduled_includes": [
+          "BAU_973_RUKHAR"
+        ]
+      },
+      "why": "His day window ends at 22:00 exclusive."
+    },
+    {
+      "id": "s7_objects_near_bar",
+      "kind": "structured",
+      "question": "Welche Truhen und Türen liegen im Umkreis von fünf Metern um Orlans Tresen?",
+      "tool": "kb_place",
+      "args": {
+        "place": "wp:NEWWORLD.ZEN/NW_TAVERNE_IN_04",
+        "chapter": 1,
+        "minute": 720,
+        "radius": 500,
+        "distance": "3d"
+      },
+      "gold": {
+        "objects": [
+          [
+            "container",
+            [
+              38361,
+              3822,
+              -2687
+            ]
+          ],
+          [
+            "container",
+            [
+              37691,
+              3827,
+              -2741
+            ]
+          ]
+        ]
+      },
+      "why": "Orlan's stock chest (unlocked, gold, beer, milk, sausage, stew) and Rukhar's chest (CHEST_RUKHAR). The guest-room doors and locked chests upstairs lie 9-12 m away."
+    },
+    {
+      "id": "s8_objects_15m",
+      "kind": "structured",
+      "question": "Welche Truhen und Türen liegen im Umkreis von 15 Metern um Orlans Tresen?",
+      "tool": "kb_place",
+      "args": {
+        "place": "wp:NEWWORLD.ZEN/NW_TAVERNE_IN_04",
+        "chapter": 1,
+        "minute": 720,
+        "radius": 1500,
+        "distance": "3d"
+      },
+      "gold": {
+        "objects": [
+          [
+            "container",
+            [
+              38361,
+              3822,
+              -2687
+            ]
+          ],
+          [
+            "container",
+            [
+              37691,
+              3827,
+              -2741
+            ]
+          ],
+          [
+            "door",
+            [
+              37235,
+              4075,
+              -2626
+            ]
+          ],
+          [
+            "door",
+            [
+              37202,
+              4076,
+              -2160
+            ]
+          ],
+          [
+            "container",
+            [
+              37020,
+              4103,
+              -2728
+            ]
+          ],
+          [
+            "door",
+            [
+              36976,
+              3776,
+              -2856
+            ]
+          ],
+          [
+            "container",
+            [
+              37142,
+              4103,
+              -1976
+            ]
+          ]
+        ]
+      },
+      "why": "Seven objects, nearest first: the stock chest, Rukhar's chest, two guest-room doors (key ITKE_ORLAN_HOTELZIMMER), two locked chests upstairs, a locked door without a key."
+    },
+    {
+      "id": "l1_teleport_key",
+      "kind": "lookup",
+      "question": "Wer hat den Schlüssel zur Höhle mit dem Teleportstein bei der Taverne?",
+      "tool": "kb_search",
+      "args": {
+        "query": "Schlüssel Höhle Teleportstein Taverne"
+      },
+      "gold": {
+        "entities": [
+          "BAU_970_ORLAN"
+        ],
+        "keys": [
+          "DIA_ADDON_ORLAN_TELEPORTSTEIN_05_02",
+          "DIA_ADDON_LARES_TELEPORTSTATION_09_04"
+        ]
+      }
+    },
+    {
+      "id": "l2_cheat_in_contest",
+      "kind": "lookup",
+      "question": "Wer mischt seinem Gegner beim Wettsaufen heimlich Wacholder ins Bier?",
+      "tool": "kb_search",
+      "args": {
+        "query": "heimlich Wacholder ins Bier beim Wettsaufen"
+      },
+      "gold": {
+        "entities": [
+          "BAU_973_RUKHAR"
+        ],
+        "keys": [
+          "DIA_RANDOLPH_GEGENWEN_06_02",
+          "DIA_RANDOLPH_GEGENWEN_06_03",
+          "DIA_RUKHAR_RANDOLPHWILL_12_03"
+        ]
+      },
+      "why": "Inflection and compound test: the place sheet says Wacholderschnaps."
+    },
+    {
+      "id": "l3_wine_supplier",
+      "kind": "lookup",
+      "question": "Von wem bezieht der Wirt der Taverne seinen Wein?",
+      "tool": "kb_search",
+      "args": {
+        "query": "Wirt Taverne Wein Lieferant"
+      },
+      "gold": {
+        "entities": [
+          "KDF_508_GORAX",
+          "BAU_970_ORLAN"
+        ],
+        "keys": [
+          "DIA_GORAX_AUFGABE2_14_02",
+          "DIA_ORLAN_WEIN_05_02"
+        ]
+      }
+    },
+    {
+      "id": "l4_owes_hero",
+      "kind": "lookup",
+      "question": "Wer schuldet dem Helden das Geld für eine Wette?",
+      "tool": "kb_search",
+      "args": {
+        "query": "schuldet dem Helden Wettgeld"
+      },
+      "gold": {
+        "entities": [
+          "BAU_942_RANDOLPH"
+        ],
+        "keys": [
+          "DIA_RANDOLPH_ICHGEBEDIRGELD_06_01"
+        ]
+      }
+    },
+    {
+      "id": "l5_robbed_trader",
+      "kind": "lookup",
+      "question": "Welcher Händler wurde von Banditen ausgeraubt und hat seine Gehilfen verloren?",
+      "tool": "kb_search",
+      "args": {
+        "query": "Händler von Banditen ausgeraubt Gehilfen tot"
+      },
+      "gold": {
+        "entities": [
+          "VLK_4303_ADDON_EROL"
+        ],
+        "keys": [
+          "DIA_ADDON_EROL_HALLO_10_02",
+          "DIA_ADDON_EROL_WHAT_10_01"
+        ]
+      }
+    },
+    {
+      "id": "l6_old_tenant",
+      "kind": "lookup",
+      "question": "Welcher Mieter der Taverne zahlte kaum und verschwand?",
+      "tool": "kb_search",
+      "args": {
+        "query": "Mieter zahlte kaum verschwand Taverne"
+      },
+      "gold": {
+        "entities": [
+          "PIR_1300_ADDON_GREG_NW"
+        ],
+        "keys": [
+          "DIA_ADDON_ORLAN_GREG_05_04",
+          "DIA_ADDON_ORLAN_GREG_05_02"
+        ]
+      }
+    },
+    {
+      "id": "l7_hangover_cure",
+      "kind": "lookup",
+      "question": "Wer bekommt von einer Kräuterfrau ein Mittel gegen die Folgen des Trinkens?",
+      "tool": "kb_search",
+      "args": {
+        "query": "Mittel gegen Kater Kräuterfrau"
+      },
+      "gold": {
+        "entities": [
+          "BAU_942_RANDOLPH",
+          "BAU_980_SAGITTA"
+        ],
+        "keys": [
+          "DIA_RANDOLPH_PERM_06_06",
+          "DIA_SAGITTA_HEALRANDOLPH_17_01"
+        ]
+      }
+    },
+    {
+      "id": "l8_paladins_free",
+      "kind": "lookup",
+      "question": "Wer lässt Paladine umsonst wohnen?",
+      "tool": "kb_search",
+      "args": {
+        "query": "Paladine wohnen umsonst"
+      },
+      "gold": {
+        "entities": [
+          "BAU_970_ORLAN"
+        ],
+        "keys": [
+          "DIA_ORLAN_HOTELZIMMER_05_01",
+          "DIA_ORLAN_TRADE_05_01"
+        ]
+      }
+    },
+    {
+      "id": "l9_black_robes",
+      "kind": "lookup",
+      "question": "Was vertreibt dem Wirt ab dem dritten Kapitel die Gäste?",
+      "tool": "kb_search",
+      "args": {
+        "query": "Wirt Gäste bleiben aus schwarze Gestalten"
+      },
+      "gold": {
+        "entities": [
+          "GIL_DMT"
+        ],
+        "keys": [
+          "DIA_ORLAN_PERM_05_03"
+        ]
+      }
+    },
+    {
+      "id": "l10_alvares_threat",
+      "kind": "lookup",
+      "question": "Vor welchem Söldner fürchtet sich der Knecht von Akils Hof?",
+      "tool": "kb_search",
+      "args": {
+        "query": "Knecht Akils Hof fürchtet Söldner"
+      },
+      "gold": {
+        "entities": [
+          "SLD_840_ALVARES",
+          "BAU_942_RANDOLPH"
+        ],
+        "keys": [
+          "DIA_RANDOLPH_HALLO_06_02",
+          "DIA_RANDOLPH_SCHWERELUFT_06_01"
+        ]
+      }
+    },
+    {
+      "id": "a1_erol_knows_orlan",
+      "kind": "assertion",
+      "question": "Kennt Erol den Wirt persönlich?",
+      "tool": "kb_search",
+      "args": {
+        "query": "Erol kennt Orlan"
+      },
+      "gold": {
+        "relation": [
+          "VLK_4303_ADDON_EROL",
+          "knows",
+          "BAU_970_ORLAN"
+        ],
+        "assertion": "invention"
+      },
+      "why": "Marked invented in the relations file although it carries a key: the key shows only that Erol names the tavern."
+    },
+    {
+      "id": "a2_randolph_suspects",
+      "kind": "assertion",
+      "question": "Was vermutet Randolph über Rukhar?",
+      "tool": "kb_search",
+      "args": {
+        "query": "Randolph vermutet Rukhar"
+      },
+      "gold": {
+        "relation": [
+          "BAU_942_RANDOLPH",
+          "suspects",
+          "BAU_973_RUKHAR"
+        ],
+        "assertion": [
+          "reported",
+          "belief"
+        ],
+        "holder": "BAU_942_RANDOLPH"
+      }
+    },
+    {
+      "id": "a3_lute_player",
+      "kind": "assertion",
+      "question": "Spielt der Lautenspieler für Orlan?",
+      "tool": "kb_search",
+      "args": {
+        "query": "Lautenspieler spielt für Orlan"
+      },
+      "gold": {
+        "relation": [
+          "BAU_974_BAUER",
+          "serves",
+          "BAU_970_ORLAN"
+        ],
+        "assertion": "invention"
+      }
+    },
+    {
+      "id": "a4_ambient_attitude",
+      "kind": "assertion",
+      "question": "Was hält der Bauer im Schankraum von der Miliz?",
+      "tool": "kb_search",
+      "args": {
+        "query": "Bauer Schankraum Miliz"
+      },
+      "gold": {
+        "relation": [
+          "BAU_971_BAUER",
+          "despises",
+          "GIL_MIL"
+        ],
+        "assertion": [
+          "reported",
+          "hypothesis"
+        ]
+      },
+      "why": "The evidence is an ambient line every farmer with that voice says, so it is not a fact about this man."
+    },
+    {
+      "id": "n1_no_smith",
+      "kind": "negative",
+      "question": "Wer schmiedet in der Taverne Schwerter?",
+      "tool": "kb_search",
+      "args": {
+        "query": "Schmied Taverne Schwerter schmieden"
+      },
+      "gold": {
+        "abstain": true
+      }
+    },
+    {
+      "id": "n2_wrong_world",
+      "kind": "negative",
+      "question": "Wer ist im Minental in der Taverne an der Kreuzung?",
+      "tool": "kb_place",
+      "args": {
+        "place": "zone:taverne_kreuzung/innen",
+        "world": "OLDWORLD.ZEN",
+        "chapter": 2,
+        "minute": 720
+      },
+      "gold": {
+        "not_applicable": true
+      }
+    },
+    {
+      "id": "n3_ambiguous_farmer",
+      "kind": "negative",
+      "question": "Was macht der Bauer in der Taverne?",
+      "tool": "kb_search",
+      "args": {
+        "query": "Bauer",
+        "kinds": [
+          "npc"
+        ]
+      },
+      "gold": {
+        "ambiguous": [
+          "BAU_971_BAUER",
+          "BAU_972_BAUER",
+          "BAU_974_BAUER"
+        ]
+      }
+    },
+    {
+      "id": "n4_messenger",
+      "kind": "negative",
+      "question": "Rastet der Bote an der Taverne?",
+      "tool": "kb_search",
+      "args": {
+        "query": "Bote rastet Taverne"
+      },
+      "gold": {
+        "no_scheduled_at": "VLK_4006_BOTE"
+      },
+      "why": "His routine REST points at the tavern, but no script inserts him: he must never be returned as scheduled there."
+    },
+    {
+      "id": "d1_story_belief",
+      "kind": "deferred",
+      "question": "Was glaubt Cipher in der Zeitlinie von Geschichte 1 über den Diebstahl seines Krauts?",
+      "why": "Needs story timelines (layer 3), not in the first slice."
+    }
+  ]
+}
