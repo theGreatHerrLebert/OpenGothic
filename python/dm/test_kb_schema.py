@@ -8,10 +8,11 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import kb_schema as kb  # noqa: E402
 
 CORPUS = kb.Corpus(
-    npcs={"BAU_970_ORLAN", "BAU_973_RUKHAR", "BAU_942_RANDOLPH", "VLK_4303_ADDON_EROL"},
-    lines={"DIA_X_05_01": "Den Schlüssel zur alten Höhle gebe ich nur einem Magier des Wassers heraus.",
+    npcs={"BAU_970_ORLAN", "BAU_973_RUKHAR", "BAU_942_RANDOLPH", "VLK_4303_ADDON_EROL", "PC_HERO"},
+    lines={"DIA_X_15_00": "Gib mir den Schlüssel.", "DIA_X_05_01": "Den Schlüssel zur alten Höhle gebe ich nur einem Magier des Wassers heraus.",
            "DIA_Y_06_02": "Der kippt mir doch was ins Bier, das weiß ich genau."},
-    infos={"DIA_X"}, functions={"B_SOMETHING"}, items={"ITKE_ORLAN_TELEPORTSTATION"}, quests={"MIS_RUKHAR_WETTKAMPF"},
+    infos={"DIA_X", "DIA_Y"}, info_npcs={"DIA_X": "BAU_970_ORLAN", "DIA_Y": "BAU_942_RANDOLPH"},
+    functions={"B_SOMETHING"}, items={"ITKE_ORLAN_TELEPORTSTATION"}, quests={"MIS_RUKHAR_WETTKAMPF"},
     waypoints={"NEWWORLD.ZEN": {"NW_TAVERNE_IN_04": (0, 0, 0)}},
     objects=[{"world": "NEWWORLD.ZEN", "kind": "container", "name": "CHEST_RUKHAR", "x": 100, "y": 0, "z": 0},
              {"world": "NEWWORLD.ZEN", "kind": "door", "x": 500, "y": 0, "z": 0},
@@ -58,6 +59,16 @@ fails("names its holder", claim(**dict(REPORT, holder=None)))
 fails("holder is the one who says", claim(**dict(REPORT, holder="npc:BAU_970_ORLAN")))
 fails("needs the line", claim(**dict(REPORT, provenance=[{"kind": "info", "id": "DIA_X"}])))
 fails("names its holder", claim(**dict(REPORT, assertion="belief", holder=None)))
+# every line names its speaker, and the key says who that is: the info's NPC, or the hero for voice 15
+fails("names its speaker", claim(**dict(REPORT, provenance=[{"kind": "line", "key": "DIA_Y_06_02"}])))
+fails("is spoken by npc:BAU_942_RANDOLPH", claim(**dict(REPORT, holder="npc:BAU_970_ORLAN", provenance=[
+    {"kind": "line", "key": "DIA_Y_06_02", "speaker": "npc:BAU_970_ORLAN"}])))
+fails("is spoken by npc:PC_HERO", claim(provenance=[{"kind": "line", "key": "DIA_X_15_00", "speaker": "npc:BAU_970_ORLAN"}]))
+assert errors(claim(provenance=[{"kind": "line", "key": "DIA_X_15_00", "speaker": "npc:PC_HERO"}])) == []
+# without the corpus, required fields are still required; only existence goes unchecked
+for empty in ({"kind": "info"}, {"kind": "script"}, {"kind": "line", "speaker": "npc:BAU_970_ORLAN"}):
+    errs = kb.check([claim(provenance=[empty])])[0]
+    assert any("needs" in e for e in errs), (empty, errs)
 fails("has no holder", claim(holder="npc:BAU_970_ORLAN"))
 
 # hypotheses rest on facts, reports or keys, never on hypotheses or inventions

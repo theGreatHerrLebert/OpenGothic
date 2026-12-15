@@ -45,8 +45,9 @@ class Corpus:
     """What claims may refer to. Built from the dumps by load_corpus(); tests build small ones by hand."""
 
     def __init__(self, npcs=(), lines=None, infos=(), functions=(), items=(), quests=(), waypoints=None,
-                 objects=(), places=None):
+                 objects=(), places=None, info_npcs=None):
         self.npcs, self.infos, self.functions = set(npcs), set(infos), set(functions)
+        self.info_npcs = dict(info_npcs or {})  # dialogue info or choice → the NPC it belongs to
         self.items, self.quests = set(items), set(quests)
         self.lines = dict(lines or {})
         self.waypoints = waypoints or {}  # world → {name: (x, y, z)}
@@ -78,15 +79,17 @@ def load_corpus(mechanics=MECHANICS, places=PLACES):
     def read(name):
         return json.loads((mechanics / name).read_text(encoding="utf-8"))
 
-    infos = set()
+    infos, info_npcs = set(), {}
 
-    def walk_choices(node):
+    def walk_choices(node, npc):
         for name, choice in (node.get("choices") or {}).items():
             infos.add(name)
-            walk_choices(choice)
+            info_npcs[name] = npc
+            walk_choices(choice, npc)
     for info in read("dialogues.json"):
         infos.add(info["id"])
-        walk_choices(info.get("information") or {})
+        info_npcs[info["id"]] = info.get("npc")
+        walk_choices(info.get("information") or {}, info.get("npc"))
     quests = {v for quest in read("quests.json").values() for v in quest.get("variables", [])}
     waypoints, objects = {}, []
     with open(mechanics / "world.jsonl", encoding="utf-8") as dump:
@@ -101,7 +104,7 @@ def load_corpus(mechanics=MECHANICS, places=PLACES):
             sheet = json.loads(path.read_text(encoding="utf-8"))
             sheets[sheet["id"]] = set(sheet.get("waypoints", {}))
     return Corpus(npcs=read("npcs.json"), lines=read("lines.json"), infos=infos, functions=read("functions.json"),
-                  items=read("items.json"), quests=quests, waypoints=waypoints, objects=objects, places=sheets)
+                  items=read("items.json"), quests=quests, waypoints=waypoints, objects=objects, places=sheets, info_npcs=info_npcs)
 
 
 def entity_type(value):
@@ -176,6 +179,22 @@ def ref_issues(ref, corpus):
     return []
 
 
+HERO_VOICE = "15"
+LINE_KEY = re.compile(r"^(.+)_(\d\d)_\d+$")
+
+
+def line_speaker(key, corpus):
+    """Who speaks a dialogue line, from its key: the info it belongs to names the NPC, and voice 15 is the hero.
+    None when the key is no dialogue line (ambient lines, svm) or the corpus is missing."""
+    match = LINE_KEY.match(key)
+    if corpus is None or not match or match[1] not in corpus.info_npcs:
+        return None
+    if match[2] == HERO_VOICE:
+        return "npc:PC_HERO"
+    npc = corpus.info_npcs[match[1]]
+    return f"npc:{npc}" if npc else None
+
+
 def _provenance_issues(entry, claim, by_id, corpus):
     kind = entry.get("kind")
     if kind not in VOCABULARY["provenance_kinds"]:
@@ -186,14 +205,23 @@ def _provenance_issues(entry, claim, by_id, corpus):
             issues.append("a line needs its key")
         elif corpus is not None and entry["key"] not in corpus.lines:
             issues.append(f"line key '{entry['key']}' does not exist")
-        if entry.get("speaker"):
+        if entity_type(entry.get("speaker")) != "npc":
+            issues.append("a line names its speaker, an npc:")
+        else:
             issues += entity_issues(entry["speaker"], corpus)
+            expected = line_speaker(entry.get("key") or "", corpus)
+            if expected and entry["speaker"] != expected:
+                issues.append(f"line '{entry['key']}' is spoken by {expected}, not {entry['speaker']}")
     elif kind == "info":
-        if corpus is not None and entry.get("id") not in corpus.infos:
-            issues.append(f"dialogue info '{entry.get('id')}' does not exist")
+        if not entry.get("id"):
+            issues.append("an info entry needs the dialogue info's id")
+        elif corpus is not None and entry["id"] not in corpus.infos:
+            issues.append(f"dialogue info '{entry['id']}' does not exist")
     elif kind == "script":
-        if corpus is not None and entry.get("function") not in corpus.functions:
-            issues.append(f"script function '{entry.get('function')}' does not exist")
+        if not entry.get("function"):
+            issues.append("a script entry needs the function's name")
+        elif corpus is not None and entry["function"] not in corpus.functions:
+            issues.append(f"script function '{entry['function']}' does not exist")
     elif kind == "placement":
         issues += ref_issues(entry.get("ref") or {}, corpus)
     elif kind == "interpretation":
@@ -296,7 +324,7 @@ def check(claims, corpus=None, curated=True):
             speakers = {entry.get("speaker") for entry in provenance if entry.get("kind") == "line"}
             if "line" not in kinds:
                 err("a report needs the line that reports it")
-            elif None not in speakers and holder not in speakers:
+            elif holder not in speakers:
                 err("a report's holder is the one who says the line")
         if assertion == "hypothesis" and not kinds & {"interpretation", "outside"}:
             err("a hypothesis says what it is read from: interpretation or outside provenance")
