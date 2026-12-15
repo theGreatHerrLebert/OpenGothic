@@ -331,6 +331,37 @@ working; new fields (`events`, `y`, groups) sit beside them. The viewer shows th
 - **API:** every tool takes `world`, `limit`, `cursor`; spatial tools take `distance: "3d" | "horizontal"`; text tools
   take `with_text` (default false).
 
+### A8. What play settles (the play layer)
+
+The game leaves much open: does Orlan, a member of the Ring, know the Water Mage Myxir? The corpus is silent. The
+moment a story or an improvised answer lets Orlan say "heard of him, never met him", that question is closed for this
+playthrough, and every later author must respect it, or Orlan contradicts himself. Play manifests facts that were not
+tied down before.
+
+- **Silence is not no.** The KB distinguishes *unknown* (no claim, the corpus is silent) from *decided*. Queries
+  return unknown openly; an author may decide only what is unknown and not ruled out by canon or by earlier decisions.
+- **Negative claims.** A claim may carry `"negated": true`: "Orlan does not know Myxir" is a claim in its own right,
+  not the absence of one. The vocabulary already separates `knows` (met) from `knows_about` (heard of); the example
+  is `knows_about` plus a negated `knows`.
+- **What is settled is first what was said.** The spoken answer becomes a `reported` claim with the speaker as holder.
+  Whether it is true is a second, separate decision of the author, recorded as a new assertion `established` (made
+  up by us, now binding). Keeping them apart leaves room for hidden layers: Orlan may have met Myxir at a Ring
+  meeting and keep it quiet; then the report stands and the established truth contradicts it.
+- **Provenance kind `play`:** `{"kind": "play", "story": ..., "node": ..., "save": ..., "game_time": ...}`. A play
+  claim is `binding` within its timeline.
+- **Scope is the timeline.** Another playthrough may answer differently. Play claims live in the save's story log
+  (a save keeps the log and replays it; a side file would not survive a load) and are masked outside it. The user can
+  promote a play claim to fork-wide canon; it then becomes a curated claim with origin naming the play it came from.
+- **Contamination.** An established claim may be cited by later stories of the same timeline as fiction-canon, never
+  as game evidence: it never becomes `fact`, and an interpretation resting on it is a hypothesis about our fiction.
+- **Checked before it is spoken.** An improvised answer is checked against canon facts, other play claims of the
+  timeline and the speaker's knowledge (what the KB says they know or could know), as `check_story.py` does for a
+  story's dialogue. A contradiction blocks the line or makes it an explicit lie (a `reported` claim that contradicts
+  a fact, written deliberately).
+
+Build order: after the first slice and the story layer. The schema allows `negated`, `established`, `play` and
+`binding` from the start so nothing needs rebuilding.
+
 ### First slice, revised order
 
 0. Routine fixtures (done with this amendment) and a synthetic test for repeated guarded calls.
