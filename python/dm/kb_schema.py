@@ -30,6 +30,8 @@ sys.path.insert(0, str(HERE))
 import voices  # noqa: E402
 
 VOCABULARY = json.loads((HERE / "kb_vocabulary.json").read_text(encoding="utf-8"))
+EPISODES = json.loads((HERE / "kb_episodes.json").read_text(encoding="utf-8"))["episodes"]
+EPISODE_STATUSES = {"trial", "pinned", "dropped"}
 CLAIMS_DIR = HERE / "kb_claims"
 MECHANICS = voices.RUNTIME_DIR / "mechanics"
 PLACES = HERE / "places"
@@ -269,10 +271,14 @@ def _valid_issues(valid):
     return issues
 
 
-def check(claims, corpus=None, curated=True):
+def check(claims, corpus=None, curated=True, episodes=None):
     """(errors, warnings) for a list of claims. curated=False for claims the build derives (they may use
     derived_only predicates)."""
     errors, warnings = [], []
+    episodes = EPISODES if episodes is None else episodes
+    for name, episode in episodes.items():
+        if episode.get("status") not in EPISODE_STATUSES:
+            errors.append(f"episode {name}: status must be one of {sorted(EPISODE_STATUSES)}")
     if corpus is None:
         warnings.append("no corpus: ids, keys and references were not checked against the game")
     by_id = {}
@@ -341,6 +347,14 @@ def check(claims, corpus=None, curated=True):
                 err(f"{flag} is true or false")
         if claim.get("binding") and "play" not in kinds:
             err("only claims settled in play are binding")
+        episode = claim.get("episode")
+        if assertion == "invention" and not episode:
+            err("an invention belongs to an episode, where we try it out before pinning it down")
+        if episode is not None:
+            if episode not in episodes:
+                err(f"episode '{episode}' is not in kb_episodes.json")
+            elif episodes[episode].get("status") == "dropped" and claim["status"] != "retracted":
+                err(f"episode '{episode}' was dropped: its claims are retracted")
         if assertion == "invention" and kinds & set(VOCABULARY["fact_provenance"]) - {"placement"}:
             warnings.append(f"{name}: an invention cites game keys; check it is not really a fact or a report")
         if claim.get("contradicts") and claim["contradicts"] not in by_id:

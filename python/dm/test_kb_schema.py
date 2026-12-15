@@ -74,7 +74,7 @@ fails("has no holder", claim(holder="npc:BAU_970_ORLAN"))
 # hypotheses rest on facts, reports or keys, never on hypotheses or inventions
 INVENTION = claim(id="c:erol.knows.orlan", subject="npc:VLK_4303_ADDON_EROL", predicate="knows",
                   object="npc:BAU_970_ORLAN", text="Erol kennt den Wirt persönlich.", assertion="invention",
-                  provenance=[])
+                  provenance=[], episode="tavernenalltag")
 HYPOTHESIS = claim(id="c:orlan.serves.water_mages", predicate="serves", object="faction:GIL_KDW",
                    text="Orlan dient den Wassermagiern.", assertion="hypothesis",
                    provenance=[{"kind": "interpretation", "basis": ["c:orlan.guards.teleport_key"]}])
@@ -88,6 +88,17 @@ assert errors(claim(**dict(HYPOTHESIS, provenance=[{"kind": "outside", "basis": 
 fails("has no basis in the corpus", claim(**dict(HYPOTHESIS, provenance=[{"kind": "outside", "basis": ["DIA_X_05_01"]}])))
 assert any("an invention cites game keys" in w for w in
            kb.check([claim(**dict(INVENTION, provenance=[{"kind": "line", "key": "DIA_X_05_01"}]))], CORPUS)[1])
+
+# inventions are tried out in episodes before they become lore (plan A9)
+EPISODES = {"trial_one": {"status": "trial"}, "gone": {"status": "dropped"}}
+assert kb.check([claim(**dict(INVENTION, episode="trial_one"))], CORPUS, episodes=EPISODES)[0] == []
+loose = {k: v for k, v in INVENTION.items() if k != "episode"}
+fails("belongs to an episode", claim(**loose))
+fails("is not in kb_episodes.json", claim(**dict(INVENTION, episode="nowhere")))
+dropped = kb.check([claim(**dict(INVENTION, episode="gone"))], CORPUS, episodes=EPISODES)[0]
+assert any("was dropped" in e for e in dropped), dropped
+assert kb.check([claim(**dict(INVENTION, episode="gone", status="retracted"))], CORPUS, episodes=EPISODES)[0] == []
+assert any("status must be" in e for e in kb.check([], CORPUS, episodes={"x": {"status": "maybe"}})[0])
 
 # placed objects by reference with position, exactly one match; never by dump line
 CHEST = {"world": "NEWWORLD.ZEN", "kind": "container", "name": "CHEST_RUKHAR", "pos": [110, 0, 0]}

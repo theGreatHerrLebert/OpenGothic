@@ -1,0 +1,7 @@
+{
+  "about": "Episodes: named trials of invented lore (docs/plan-knowledge-base.md A9). Every invention belongs to one. A trial episode is shown only when a story or author asks for it by name; pinned makes it the fork's canon; dropped retires its claims. Changing a status is the user's decision.",
+  "episodes": {
+    "tavernenalltag": {"about": "Leben im Schankraum der Taverne an der Kreuzung: wer wen kennt, wer anschreiben lässt, wer für Bier spielt.", "status": "trial", "since": "2026-12-15"},
+    "vinos_flucht": {"about": "Was aus Lobarts Knecht Vino wird, nachdem er vom Hof geflohen ist.", "status": "trial", "since": "2026-12-15"}
+  }
+}
