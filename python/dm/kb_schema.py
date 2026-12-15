@@ -240,6 +240,10 @@ def _provenance_issues(entry, claim, by_id, corpus):
     elif kind == "outside":
         if entry.get("basis"):
             issues.append("outside lore has no basis in the corpus; leave basis empty")
+    elif kind == "play":
+        missing = [f for f in ("story", "node", "save") if not entry.get(f)]
+        if missing:
+            issues.append(f"a play entry names its {', '.join(missing)}")
     return issues
 
 
@@ -328,6 +332,15 @@ def check(claims, corpus=None, curated=True):
                 err("a report's holder is the one who says the line")
         if assertion == "hypothesis" and not kinds & {"interpretation", "outside"}:
             err("a hypothesis says what it is read from: interpretation or outside provenance")
+        if assertion == "established" and "play" not in kinds:
+            err("an established claim says which play settled it (play provenance)")
+        if assertion != "established" and assertion != "reported" and "play" in kinds:
+            err("play settles reports and established claims, never facts, beliefs or hypotheses")
+        for flag in ("negated", "binding"):
+            if flag in claim and not isinstance(claim[flag], bool):
+                err(f"{flag} is true or false")
+        if claim.get("binding") and "play" not in kinds:
+            err("only claims settled in play are binding")
         if assertion == "invention" and kinds & set(VOCABULARY["fact_provenance"]) - {"placement"}:
             warnings.append(f"{name}: an invention cites game keys; check it is not really a fact or a report")
         if claim.get("contradicts") and claim["contradicts"] not in by_id:

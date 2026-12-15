@@ -126,6 +126,22 @@ fails("one sentence", claim(text="Orlan hat den Schlüssel. Er gibt ihn nicht he
 fails("6 words in a row", claim(text="Er sagt, den Schlüssel zur alten Höhle gebe ich nur her."))
 fails("status", claim(status="maybe"))
 
+# what play settles (plan A8): a report of what was said, and an established decision, both binding in a timeline
+PLAY = {"kind": "play", "story": "story_9", "node": "orlan_myxir", "save": "slot3", "game_time": "day 4 21:10"}
+SAID = claim(id="c:orlan.knows.myxir.said", predicate="knows", object="npc:BAU_973_RUKHAR", negated=True, binding=True,
+             text="Orlan sagt, er habe von ihm nur gehört.", assertion="reported", holder="npc:BAU_970_ORLAN",
+             provenance=[dict(PLAY, speaker="npc:BAU_970_ORLAN"), {"kind": "line", "key": "DIA_X_05_01",
+                                                                   "speaker": "npc:BAU_970_ORLAN"}])
+SETTLED = claim(id="c:orlan.knows.myxir", predicate="knows", object="npc:BAU_973_RUKHAR", negated=True, binding=True,
+                text="Orlan ist ihm nie begegnet.", assertion="established", provenance=[PLAY])
+assert errors(SAID, SETTLED) == [], errors(SAID, SETTLED)
+fails("which play settled it", claim(**dict(SETTLED, provenance=[{"kind": "interpretation", "basis": ["DIA_X_05_01"]}])))
+fails("a play entry names its save", claim(**dict(SETTLED, provenance=[{"kind": "play", "story": "s", "node": "n"}])))
+fails("never facts", claim(provenance=[FACT["provenance"][0], PLAY]))
+fails("negated is true or false", claim(negated="yes"))
+fails("only claims settled in play are binding", claim(binding=True))
+fails("a fact needs", claim(provenance=[PLAY]))  # play is never game evidence
+
 # without the corpus, existence is not checked and a warning says so
 errs, warns = kb.check([claim(subject="npc:BAU_999_NOBODY")])
 assert errs == [] and any("no corpus" in w for w in warns), (errs, warns)

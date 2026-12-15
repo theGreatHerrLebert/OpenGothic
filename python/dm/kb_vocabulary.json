@@ -5,7 +5,8 @@
     "reported": "someone said it; holder is the speaker; says nothing about truth",
     "belief": "the holder holds it true; may be false and may name the claim it contradicts",
     "hypothesis": "an author's interpretation, not established",
-    "invention": "made up by us; never presented as canon"
+    "invention": "made up by us; never presented as canon",
+    "established": "made up by us and settled in play: binding in its timeline, never game evidence (plan A8)"
   },
   "provenance_kinds": {
     "line": "a spoken line key, with its speaker",
@@ -13,34 +14,277 @@
     "script": "an operation in a script function",
     "placement": "an object placed in a world (world.jsonl), given as a ref",
     "interpretation": "an author's reading; lists its basis",
-    "outside": "lore from outside this corpus; basis is empty"
+    "outside": "lore from outside this corpus; basis is empty",
+    "play": "said or decided during play: story, node, save, game time (plan A8)"
   },
-  "fact_provenance": ["line", "info", "script", "placement"],
-  "statuses": ["active", "needs_review", "stale", "retracted"],
+  "fact_provenance": [
+    "line",
+    "info",
+    "script",
+    "placement"
+  ],
+  "statuses": [
+    "active",
+    "needs_review",
+    "stale",
+    "retracted"
+  ],
   "predicates": {
-    "is": {"subject": ["npc", "item", "place", "group", "ref"], "object": ["value"], "about": "an attribute: role, trait, state"},
-    "member_of": {"subject": ["npc"], "object": ["faction", "group"]},
-    "scheduled_at": {"subject": ["npc"], "object": ["wp"], "derived_only": true, "about": "a routine sends the NPC there for an activity; never presence"},
-    "initially_contains": {"subject": ["ref", "place", "zone"], "object": ["item", "ref"], "derived_only": true},
-    "associated_with_quest": {"subject": ["npc", "item", "place"], "object": ["quest"], "derived_only": true},
-    "located_in": {"subject": ["ref", "wp", "place"], "object": ["place", "zone"]},
-    "serves": {"subject": ["npc"], "object": ["npc", "faction", "group"]},
-    "works_for": {"subject": ["npc"], "object": ["npc", "faction"]},
-    "trades_with": {"subject": ["npc"], "object": ["npc", "faction", "group"]},
-    "guards": {"subject": ["npc", "faction"], "object": ["item", "place", "ref", "topic"], "about": "keeps something under lock or watch"},
-    "owns": {"subject": ["npc", "faction"], "object": ["item", "place", "ref"]},
-    "owes": {"subject": ["npc"], "object": ["npc", "faction"]},
-    "fears": {"subject": ["npc"], "object": ["npc", "faction", "group", "topic"]},
-    "respects": {"subject": ["npc"], "object": ["npc", "faction", "group"]},
-    "despises": {"subject": ["npc"], "object": ["npc", "faction", "group"]},
-    "distrusts": {"subject": ["npc"], "object": ["npc", "faction", "group"]},
-    "rivals": {"subject": ["npc"], "object": ["npc"]},
-    "suspects": {"subject": ["npc"], "object": ["npc", "faction", "group"], "about": "suspects them of something the text names"},
-    "protects": {"subject": ["npc"], "object": ["npc", "place", "group"]},
-    "knows": {"subject": ["npc"], "object": ["npc"], "about": "is acquainted with"},
-    "knows_about": {"subject": ["npc"], "object": ["topic", "item", "place", "quest", "npc"]},
-    "kin_of": {"subject": ["npc"], "object": ["npc"]},
-    "wants": {"subject": ["npc"], "object": ["item", "npc", "place", "topic", "value"]}
+    "is": {
+      "subject": [
+        "npc",
+        "item",
+        "place",
+        "group",
+        "ref"
+      ],
+      "object": [
+        "value"
+      ],
+      "about": "an attribute: role, trait, state"
+    },
+    "member_of": {
+      "subject": [
+        "npc"
+      ],
+      "object": [
+        "faction",
+        "group"
+      ]
+    },
+    "scheduled_at": {
+      "subject": [
+        "npc"
+      ],
+      "object": [
+        "wp"
+      ],
+      "derived_only": true,
+      "about": "a routine sends the NPC there for an activity; never presence"
+    },
+    "initially_contains": {
+      "subject": [
+        "ref",
+        "place",
+        "zone"
+      ],
+      "object": [
+        "item",
+        "ref"
+      ],
+      "derived_only": true
+    },
+    "associated_with_quest": {
+      "subject": [
+        "npc",
+        "item",
+        "place"
+      ],
+      "object": [
+        "quest"
+      ],
+      "derived_only": true
+    },
+    "located_in": {
+      "subject": [
+        "ref",
+        "wp",
+        "place"
+      ],
+      "object": [
+        "place",
+        "zone"
+      ]
+    },
+    "serves": {
+      "subject": [
+        "npc"
+      ],
+      "object": [
+        "npc",
+        "faction",
+        "group"
+      ]
+    },
+    "works_for": {
+      "subject": [
+        "npc"
+      ],
+      "object": [
+        "npc",
+        "faction"
+      ]
+    },
+    "trades_with": {
+      "subject": [
+        "npc"
+      ],
+      "object": [
+        "npc",
+        "faction",
+        "group"
+      ]
+    },
+    "guards": {
+      "subject": [
+        "npc",
+        "faction"
+      ],
+      "object": [
+        "item",
+        "place",
+        "ref",
+        "topic"
+      ],
+      "about": "keeps something under lock or watch"
+    },
+    "owns": {
+      "subject": [
+        "npc",
+        "faction"
+      ],
+      "object": [
+        "item",
+        "place",
+        "ref"
+      ]
+    },
+    "owes": {
+      "subject": [
+        "npc"
+      ],
+      "object": [
+        "npc",
+        "faction"
+      ]
+    },
+    "fears": {
+      "subject": [
+        "npc"
+      ],
+      "object": [
+        "npc",
+        "faction",
+        "group",
+        "topic"
+      ]
+    },
+    "respects": {
+      "subject": [
+        "npc"
+      ],
+      "object": [
+        "npc",
+        "faction",
+        "group"
+      ]
+    },
+    "despises": {
+      "subject": [
+        "npc"
+      ],
+      "object": [
+        "npc",
+        "faction",
+        "group"
+      ]
+    },
+    "distrusts": {
+      "subject": [
+        "npc"
+      ],
+      "object": [
+        "npc",
+        "faction",
+        "group"
+      ]
+    },
+    "rivals": {
+      "subject": [
+        "npc"
+      ],
+      "object": [
+        "npc"
+      ]
+    },
+    "suspects": {
+      "subject": [
+        "npc"
+      ],
+      "object": [
+        "npc",
+        "faction",
+        "group"
+      ],
+      "about": "suspects them of something the text names"
+    },
+    "protects": {
+      "subject": [
+        "npc"
+      ],
+      "object": [
+        "npc",
+        "place",
+        "group"
+      ]
+    },
+    "knows": {
+      "subject": [
+        "npc"
+      ],
+      "object": [
+        "npc"
+      ],
+      "about": "is acquainted with"
+    },
+    "knows_about": {
+      "subject": [
+        "npc"
+      ],
+      "object": [
+        "topic",
+        "item",
+        "place",
+        "quest",
+        "npc"
+      ]
+    },
+    "kin_of": {
+      "subject": [
+        "npc"
+      ],
+      "object": [
+        "npc"
+      ]
+    },
+    "wants": {
+      "subject": [
+        "npc"
+      ],
+      "object": [
+        "item",
+        "npc",
+        "place",
+        "topic",
+        "value"
+      ]
+    },
+    "hides": {
+      "subject": [
+        "npc",
+        "faction",
+        "group"
+      ],
+      "object": [
+        "group",
+        "topic",
+        "item",
+        "place",
+        "ref",
+        "npc"
+      ],
+      "about": "keeps something secret from those not entitled to it; the text says from whom and how it can be opened"
+    }
   },
   "groups": {
     "stadtobere": "die Herren im oberen Viertel der Stadt",
