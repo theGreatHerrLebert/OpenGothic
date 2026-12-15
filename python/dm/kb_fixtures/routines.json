@@ -1,0 +1,553 @@
+{
+  "about": "Hand-checked routine cases for the knowledge base extractor (docs/plan-knowledge-base.md, amendment A1/A2). Worked out by reading the scripts, not from any extractor output. Identifiers only: no game text, no raw guards. Groups: holds, default (with unless), possible, unknown, not_applicable. A case marked complete lists every routine event of its NPC and every unless entry; otherwise the lists must be included in the extractor's output.",
+  "cases": [
+    {
+      "id": "orlan_dialogue_routines",
+      "why": "Two dialogue-driven detours that both return to START; one routine (PARKING) that nothing switches to; a switch reached through a choice function and a helper function.",
+      "npc": "BAU_970_ORLAN",
+      "world": "NEWWORLD.ZEN",
+      "start": "START",
+      "routines": {
+        "START": [
+          [
+            "TA_STAND_WP",
+            480,
+            1320,
+            "NW_TAVERNE_IN_04"
+          ],
+          [
+            "TA_STAND_WP",
+            1320,
+            480,
+            "NW_TAVERNE_IN_04"
+          ]
+        ],
+        "WETTKAMPF": [
+          [
+            "TA_STAND_WP",
+            480,
+            1320,
+            "NW_TAVERNE"
+          ],
+          [
+            "TA_STAND_WP",
+            1320,
+            480,
+            "NW_TAVERNE"
+          ]
+        ],
+        "RANGERMEETING": [
+          [
+            "TA_RANGERMEETING",
+            480,
+            1320,
+            "NW_TAVERNE_IN_RANGERMEETING"
+          ],
+          [
+            "TA_RANGERMEETING",
+            1320,
+            480,
+            "NW_TAVERNE_IN_RANGERMEETING"
+          ]
+        ]
+      },
+      "events": [
+        {
+          "routine": "WETTKAMPF",
+          "source": {
+            "kind": "dialogue",
+            "id": "DIA_RANDOLPH_ICHGEBEDIRGELD"
+          },
+          "path": [
+            "DIA_RANDOLPH_ICHGEBEDIRGELD"
+          ],
+          "guarded": true,
+          "guard_refs": [
+            "B_GIVEINVITEMS",
+            "ITMI_GOLD"
+          ],
+          "note": "the guard is the hero paying the bet: an action used as a condition"
+        },
+        {
+          "routine": "START",
+          "source": {
+            "kind": "dialogue",
+            "id": "DIA_ORLAN_WETTKAMPFLAEUFT"
+          },
+          "path": [
+            "DIA_ORLAN_WETTKAMPFLAEUFT"
+          ],
+          "guarded": false,
+          "note": "NPC_EXCHANGEROUTINE on SELF, the dialogue's own NPC"
+        },
+        {
+          "routine": "RANGERMEETING",
+          "source": {
+            "kind": "choice",
+            "id": "DIA_ADDON_ORLAN_WHENRANGERMEETING",
+            "choice": "DIA_ADDON_ORLAN_WHENRANGERMEETING_LOS"
+          },
+          "path": [
+            "DIA_ADDON_ORLAN_WHENRANGERMEETING_LOS",
+            "B_ADDON_ORLAN_COMINGRANGER"
+          ],
+          "guarded": false
+        },
+        {
+          "routine": "START",
+          "source": {
+            "kind": "choice",
+            "id": "DIA_ADDON_LARES_GETRANGERARMOR",
+            "choice": "DIA_ADDON_LARES_GETRANGERARMOR_WEITER"
+          },
+          "path": [
+            "DIA_ADDON_LARES_GETRANGERARMOR_WEITER",
+            "B_RANGERMEETINGPARKING"
+          ],
+          "guarded": false
+        },
+        {
+          "routine": "START",
+          "source": {
+            "kind": "dialogue",
+            "id": "DIA_ADDON_VATRAS_CLOSEMEETING"
+          },
+          "path": [
+            "DIA_ADDON_VATRAS_CLOSEMEETING",
+            "B_SCHLUSSMITRANGERMEETING"
+          ],
+          "guarded": false
+        }
+      ],
+      "never_used": [
+        "PARKING"
+      ],
+      "queries": [
+        {
+          "chapter": 1,
+          "minute": 720,
+          "group": "default",
+          "routine": "START",
+          "wp": "NW_TAVERNE_IN_04",
+          "unless": [
+            "DIA_RANDOLPH_ICHGEBEDIRGELD",
+            "DIA_ADDON_ORLAN_WHENRANGERMEETING_LOS"
+          ],
+          "possible": {
+            "WETTKAMPF": "NW_TAVERNE",
+            "RANGERMEETING": "NW_TAVERNE_IN_RANGERMEETING"
+          }
+        },
+        {
+          "chapter": 1,
+          "minute": 1380,
+          "group": "default",
+          "routine": "START",
+          "wp": "NW_TAVERNE_IN_04",
+          "why": "22:00-08:00 window wraps midnight"
+        },
+        {
+          "chapter": 3,
+          "world": "OLDWORLD.ZEN",
+          "minute": 720,
+          "group": "not_applicable"
+        }
+      ],
+      "complete": true
+    },
+    {
+      "id": "rukhar_competing_outcomes",
+      "why": "One dialogue holds two mutually exclusive switches on one variable; neither returns to START, so after the contest one of two routines is permanent.",
+      "npc": "BAU_973_RUKHAR",
+      "world": "NEWWORLD.ZEN",
+      "start": "START",
+      "routines": {
+        "START": [
+          [
+            "TA_STAND_DRINKING",
+            480,
+            1320,
+            "NW_TAVERNE_RUKHAR"
+          ],
+          [
+            "TA_SIT_BENCH",
+            1320,
+            480,
+            "NW_TAVERNE_OUT_01"
+          ]
+        ],
+        "WETTKAMPF": [
+          [
+            "TA_STAND_DRINKING",
+            480,
+            1320,
+            "NW_TAVERNE_RUKHAR"
+          ],
+          [
+            "TA_STAND_DRINKING",
+            1320,
+            480,
+            "NW_TAVERNE_RUKHAR"
+          ]
+        ],
+        "WETTKAMPFRUKHARWON": [
+          [
+            "TA_STAND_ARMSCROSSED",
+            480,
+            1320,
+            "NW_TAVERNE_RUKHAR"
+          ],
+          [
+            "TA_STAND_ARMSCROSSED",
+            1320,
+            480,
+            "NW_TAVERNE_RUKHAR"
+          ]
+        ],
+        "WETTKAMPFRUKHARLOST": [
+          [
+            "TA_SIT_BENCH",
+            480,
+            1320,
+            "NW_TAVERNE_OUT_01"
+          ],
+          [
+            "TA_SIT_BENCH",
+            1320,
+            480,
+            "NW_TAVERNE_OUT_01"
+          ]
+        ]
+      },
+      "events": [
+        {
+          "routine": "WETTKAMPF",
+          "source": {
+            "kind": "dialogue",
+            "id": "DIA_RANDOLPH_ICHGEBEDIRGELD"
+          },
+          "path": [
+            "DIA_RANDOLPH_ICHGEBEDIRGELD"
+          ],
+          "guarded": true,
+          "guard_refs": [
+            "B_GIVEINVITEMS",
+            "ITMI_GOLD"
+          ]
+        },
+        {
+          "routine": "WETTKAMPFRUKHARWON",
+          "source": {
+            "kind": "dialogue",
+            "id": "DIA_ORLAN_WETTKAMPFLAEUFT"
+          },
+          "path": [
+            "DIA_ORLAN_WETTKAMPFLAEUFT"
+          ],
+          "guarded": true,
+          "guard_refs": [
+            "RUKHAR",
+            "RUKHAR_WON_WETTKAMPF"
+          ],
+          "exclusive_with": "WETTKAMPFRUKHARLOST"
+        },
+        {
+          "routine": "WETTKAMPFRUKHARLOST",
+          "source": {
+            "kind": "dialogue",
+            "id": "DIA_ORLAN_WETTKAMPFLAEUFT"
+          },
+          "path": [
+            "DIA_ORLAN_WETTKAMPFLAEUFT"
+          ],
+          "guarded": true,
+          "guard_refs": [
+            "RUKHAR",
+            "RUKHAR_WON_WETTKAMPF"
+          ],
+          "exclusive_with": "WETTKAMPFRUKHARWON"
+        }
+      ],
+      "queries": [
+        {
+          "chapter": 1,
+          "minute": 1380,
+          "group": "default",
+          "routine": "START",
+          "wp": "NW_TAVERNE_OUT_01",
+          "why": "at night START puts him on the bench outside, not at the bar",
+          "unless": [
+            "DIA_RANDOLPH_ICHGEBEDIRGELD",
+            "DIA_ORLAN_WETTKAMPFLAEUFT"
+          ],
+          "possible": {
+            "WETTKAMPF": "NW_TAVERNE_RUKHAR",
+            "WETTKAMPFRUKHARWON": "NW_TAVERNE_RUKHAR",
+            "WETTKAMPFRUKHARLOST": "NW_TAVERNE_OUT_01"
+          }
+        },
+        {
+          "chapter": 1,
+          "minute": 510,
+          "group": "default",
+          "routine": "START",
+          "wp": "NW_TAVERNE_RUKHAR",
+          "why": "08:30 is inside the 08:00-22:00 window (minute-level boundary)"
+        }
+      ],
+      "complete": true
+    },
+    {
+      "id": "hilda_guarded_chapter_swap",
+      "why": "Two swaps in the same chapter script, each guarded by the hero's guild, to the same routine spelled two ways. Today's map_data.json wrongly makes KRANK certain from chapter 3.",
+      "npc": "BAU_951_HILDA",
+      "world": "NEWWORLD.ZEN",
+      "start": "START",
+      "routines": {
+        "START": [
+          [
+            "TA_COOK_STOVE",
+            480,
+            1320,
+            "NW_FARM1_INHOUSE_02"
+          ],
+          [
+            "TA_SLEEP",
+            1320,
+            480,
+            "NW_FARM1_INHOUSE_BED_02"
+          ]
+        ],
+        "KRANK": [
+          [
+            "TA_SLEEP",
+            480,
+            1320,
+            "NW_FARM1_INHOUSE_BED_02"
+          ],
+          [
+            "TA_SLEEP",
+            1320,
+            480,
+            "NW_FARM1_INHOUSE_BED_02"
+          ]
+        ]
+      },
+      "events": [
+        {
+          "routine": "KRANK",
+          "source": {
+            "kind": "chapter",
+            "id": "B_ENTER_NEWWORLD_KAPITEL_3"
+          },
+          "chapter": 3,
+          "path": [
+            "B_ENTER_NEWWORLD_KAPITEL_3"
+          ],
+          "guarded": true,
+          "guard_refs": [
+            "HERO.GUILD",
+            "GIL_MIL",
+            "GIL_PAL"
+          ]
+        },
+        {
+          "routine": "KRANK",
+          "source": {
+            "kind": "chapter",
+            "id": "B_ENTER_NEWWORLD_KAPITEL_3"
+          },
+          "chapter": 3,
+          "path": [
+            "B_ENTER_NEWWORLD_KAPITEL_3"
+          ],
+          "guarded": true,
+          "guard_refs": [
+            "HERO.GUILD",
+            "GIL_KDF"
+          ]
+        }
+      ],
+      "queries": [
+        {
+          "chapter": 2,
+          "minute": 720,
+          "group": "holds",
+          "routine": "START",
+          "wp": "NW_FARM1_INHOUSE_02"
+        },
+        {
+          "chapter": 3,
+          "minute": 720,
+          "group": "default",
+          "routine": "START",
+          "wp": "NW_FARM1_INHOUSE_02",
+          "unless": [
+            "B_ENTER_NEWWORLD_KAPITEL_3"
+          ],
+          "possible": {
+            "KRANK": "NW_FARM1_INHOUSE_BED_02"
+          }
+        },
+        {
+          "chapter": 5,
+          "minute": 720,
+          "group": "default",
+          "routine": "START",
+          "why": "a guarded chapter-3 switch is still only possible in later chapters"
+        }
+      ],
+      "complete": true
+    },
+    {
+      "id": "agon_guild_and_trigger",
+      "why": "A chapter swap guarded by the hero's guild, a switch from another NPC's dialogue, and one from a function no script calls (a world trigger). Today's map_data.json wrongly makes STILLALIVE certain from chapter 2.",
+      "npc": "NOV_603_AGON",
+      "world": "NEWWORLD.ZEN",
+      "start": "START",
+      "events": [
+        {
+          "routine": "STILLALIVE",
+          "source": {
+            "kind": "chapter",
+            "id": "B_ENTER_NEWWORLD_KAPITEL_2"
+          },
+          "chapter": 2,
+          "path": [
+            "B_ENTER_NEWWORLD_KAPITEL_2"
+          ],
+          "guarded": true,
+          "guard_refs": [
+            "HERO.GUILD",
+            "GIL_KDF"
+          ]
+        },
+        {
+          "routine": "GOLEMDEAD",
+          "source": {
+            "kind": "dialogue",
+            "id": "DIA_PYROKAR_TEST"
+          },
+          "path": [
+            "DIA_PYROKAR_TEST"
+          ],
+          "guarded": false
+        },
+        {
+          "routine": "GOLEMLIVES",
+          "source": {
+            "kind": "trigger",
+            "id": "B_MAGECAVETRIGGER"
+          },
+          "path": [
+            "B_MAGECAVETRIGGER"
+          ],
+          "guarded": true,
+          "guard_refs": [
+            "MAGICGOLEM",
+            "MIS_SCHNITZELJAGD",
+            "AGON"
+          ]
+        }
+      ],
+      "queries": [
+        {
+          "chapter": 1,
+          "minute": 720,
+          "group": "default",
+          "routine": "START",
+          "unless": [
+            "DIA_PYROKAR_TEST",
+            "B_MAGECAVETRIGGER"
+          ]
+        },
+        {
+          "chapter": 2,
+          "minute": 720,
+          "group": "default",
+          "routine": "START",
+          "unless": [
+            "B_ENTER_NEWWORLD_KAPITEL_2",
+            "DIA_PYROKAR_TEST",
+            "B_MAGECAVETRIGGER"
+          ]
+        }
+      ],
+      "complete": true
+    },
+    {
+      "id": "gaan_guard_pair_collapses",
+      "why": "The same switch sits in both branches of an if/else; the pair of opposite guards is no condition at all.",
+      "npc": "BAU_961_GAAN",
+      "world": "NEWWORLD.ZEN",
+      "events": [
+        {
+          "routine": "PARKING",
+          "source": {
+            "kind": "choice",
+            "id": "DIA_ADDON_LARES_GETRANGERARMOR",
+            "choice": "DIA_ADDON_LARES_GETRANGERARMOR_WEITER"
+          },
+          "path": [
+            "DIA_ADDON_LARES_GETRANGERARMOR_WEITER",
+            "B_RANGERMEETINGPARKING"
+          ],
+          "guarded": false,
+          "note": "exactly one event, not two guarded ones"
+        }
+      ],
+      "complete": false
+    },
+    {
+      "id": "saturas_conditional_removal",
+      "why": "Removed on entering the world in chapter 1, but only after the hero has been to the add-on world; a guarded removal never makes him not_applicable.",
+      "npc": "KDW_1400_ADDON_SATURAS_NW",
+      "world": "NEWWORLD.ZEN",
+      "events": [
+        {
+          "op": "remove",
+          "source": {
+            "kind": "chapter",
+            "id": "B_ENTER_NEWWORLD_KAPITEL_1"
+          },
+          "chapter": 1,
+          "guarded": true,
+          "guard_refs": [
+            "ENTERED_ADDONWORLD"
+          ]
+        }
+      ],
+      "queries": [
+        {
+          "chapter": 2,
+          "minute": 720,
+          "group": "default",
+          "routine": "START",
+          "unless": [
+            "B_ENTER_NEWWORLD_KAPITEL_1"
+          ]
+        }
+      ],
+      "complete": false
+    },
+    {
+      "id": "bandit_two_bodies",
+      "why": "One instance inserted twice in the same world is two NPCs, not one at the first waypoint.",
+      "npc": "BDT_1000_BANDIT_L",
+      "world": "NEWWORLD.ZEN",
+      "insertions": [
+        {
+          "wp": "NW_FARM1_BANDITS_CAVE_06",
+          "chapter": 1,
+          "guarded": false
+        },
+        {
+          "wp": "NW_CITY_SMFOREST_07",
+          "chapter": 1,
+          "guarded": false
+        }
+      ],
+      "complete": false
+    }
+  ]
+}
