@@ -362,6 +362,24 @@ tied down before.
 Build order: after the first slice and the story layer. The schema allows `negated`, `established`, `play` and
 `binding` from the start so nothing needs rebuilding.
 
+### A9. Episodes: trying out lore before pinning it down
+
+Inventions are not lore yet. Every `invention` belongs to an **episode**, a named trial of invented lore listed in
+`python/dm/kb_episodes.json` with a description and a status, so ideas can be test-driven in stories before they are
+pinned down (the user's rule, from the tavern pilot).
+
+- `trial`: the episode's claims are returned only when a story or author asks for the episode by name. A story
+  declares the episodes it plays in; trial lore never leaks into other stories by accident.
+- `pinned`: the user adopts it; its claims become the fork's canon (still `invention`, never game evidence).
+- `dropped`: its claims are `retracted`; the checker refuses active claims in a dropped episode.
+
+Episodes are author-side and fork-wide; A8's play claims are player-side and bound to one timeline. A story that plays
+in an episode and settles something in play produces play claims that name the episode too, so dropping the episode
+later also tells which timelines leaned on it. Changing an episode's status is the user's decision, never an agent's.
+
+First episodes (2026-12-15): `tavernenalltag` (who knows whom in the bar room, who runs a tab, who plays for beer)
+and `vinos_flucht` (Vino drinking at the crossroads after his escape: the game has the routine but never uses it).
+
 ### First slice, revised order
 
 0. Routine fixtures (done with this amendment) and a synthetic test for repeated guarded calls.
