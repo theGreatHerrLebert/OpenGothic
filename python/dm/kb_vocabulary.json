@@ -259,7 +259,9 @@
     },
     "knows_about": {
       "subject": [
-        "npc"
+        "npc",
+        "faction",
+        "group"
       ],
       "object": [
         "topic",
@@ -317,7 +319,10 @@
   "topics": {
     "teleportsteine": "die alten Teleportsteine der Erbauer und ihre Höhlen",
     "wettsaufen": "Rukhars Wettsaufen in der Taverne",
-    "orlans_spruchrollen": "die Spruchrollen, die Orlan dem Weinboten anbietet, und woher sie stammen"
+    "orlans_spruchrollen": "die Spruchrollen, die Orlan dem Weinboten anbietet, und woher sie stammen",
+    "orlans_ring": "dass Orlan zum Ring des Wassers gehört und seine Taverne dessen Treffpunkt ist",
+    "versteckter_teleportstein": "der Teleportstein, den Orlan in einer vernagelten Höhle bei seiner Taverne verwahrt",
+    "gefaelschte_minenanteile": "die wertlosen Anteile an den Erzminen, die ein Betrüger an Händler verkauft hat"
   },
   "factions": {
     "GIL_NONE": "ohne Gilde",
