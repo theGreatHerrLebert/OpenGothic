@@ -400,6 +400,17 @@ routines as `scheduled_at` (an NPC inserted only by dialogue takes the world tha
 contents, quest links merged per quest variable. Only curated claims are ranked by FTS; derived rows are reached by
 SQL. Faction names in German live in the vocabulary for search.
 
+Step 6 as built (2026-12-16, `kb_query.py`, `kb_eval.py`, tools on the `gothic` MCP server): first slice done, all
+A5 gates pass (structured 8/8 at precision and recall 1.0, lookup recall@5 0.80 and MRR 0.70, negatives 4/4,
+assertions 4/4). Search ranks curated claims by FTS5 over their text, the German labels of their predicate, the names
+and sheet roles of their entities, and (weighted lower, local only) the text of the lines they cite; German compounds
+and inflections are met by prefix stems and compound splits against the index's own words; a result must cover half
+the query's words, else the tool abstains. Trial episodes stay hidden unless named, also in `kb_gaps`; the two
+assertion questions about trial lore now name `tavernenalltag`. The two lookup misses (l6 Greg as a tenant who paid
+badly and vanished, l9 guests kept away by black robes) are split across two claims or worded only in the sheets; at a
+floor of 0.4 both would pass, but the floor is not tuned to the eval without a decision. `absent` in the structured
+gold: a pair is forbidden in every group, a bare id only in scheduled and unknown (s1 lists Rukhar as possible).
+
 ## Risks and open questions
 
 - **Conditions mostly stay unknown.** Many swaps hang on script guards that only a live game can answer. The KB is
