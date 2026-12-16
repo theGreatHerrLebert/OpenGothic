@@ -55,6 +55,9 @@ CLAIMS = [
     claim("c:bauer.knows.orlan", "Der Bauer am Tisch kennt den Wirt seit Jahren.", subject="npc:BAU_971_BAUER",
           predicate="knows", object="npc:BAU_970_ORLAN", assertion="invention", provenance=[],
           episode="tavernenalltag"),
+    claim("c:lares_di.is.captain", "Lares steuert das Schiff zur Insel.", subject="npc:VLK_449_LARES_DI",
+          provenance=[{"kind": "line", "key": "DIA_ORLAN_X_05_01", "speaker": "npc:BAU_970_ORLAN"}],
+          assertion="reported", holder="npc:BAU_970_ORLAN"),
 ]
 
 
@@ -62,7 +65,9 @@ def write(folder, mech, claims=CLAIMS, lines=LINES):
     files = {"functions.json": {}, "items.json": {"ITMI_GOLD": {}, "ITFO_WATER": {}}, "quests.json": {},
              "npcs.json": {"BAU_970_ORLAN": {"name": "Orlan", "guild": "GIL_BAU"},
                            "BAU_971_BAUER": {"name": "Bauer", "guild": "GIL_BAU"},
-                           "BAU_972_BAUER": {"name": "Bauer", "guild": "GIL_BAU"}},
+                           "BAU_972_BAUER": {"name": "Bauer", "guild": "GIL_BAU"},
+                           "VLK_449_LARES": {"name": "Lares", "guild": "GIL_NONE"},
+                           "VLK_449_LARES_DI": {"name": "Lares", "guild": "GIL_NONE"}},
              "dialogues.json": [{"id": "DIA_ORLAN_X", "npc": "BAU_970_ORLAN", "condition": {}, "information": {}}],
              "lines.json": lines}
     for name, data in files.items():
@@ -83,9 +88,9 @@ assert q.query_terms("Wer ist der Wirt der Taverne?") == ["wirt", "taverne"]
 import kb_eval  # noqa: E402
 gold_absent = {"gold": {"absent": ["VLK_4006_BOTE", ["BAU_952_VINO", "FLEE"]]}}
 assert not kb_eval.score_structured(gold_absent, {"unknown": [{"npc": "VLK_4006_BOTE", "routine": "REST"}]})[0]
-assert kb_eval.score_structured(gold_absent, {"possible": [{"npc": "VLK_4006_BOTE", "routine": "REST"}]})[0], \
+assert kb_eval.score_structured(gold_absent, {"possible": [{"npc": "VLK_4006_BOTE", "routines": [{"routine": "REST"}]}]})[0], \
     "a bare id may still be possible"
-assert not kb_eval.score_structured(gold_absent, {"possible": [{"npc": "BAU_952_VINO", "routine": "FLEE"}]})[0]
+assert not kb_eval.score_structured(gold_absent, {"possible": [{"npc": "BAU_952_VINO", "routines": [{"routine": "FLEE"}]}]})[0]
 assert not kb_eval.score_structured(gold_absent, {"unknown": [{"npc": "BAU_952_VINO", "routine": "FLEE"}]})[0]
 assert kb_eval.score_structured(gold_absent, {"unknown": [{"npc": "BAU_952_VINO", "routine": "START"}]})[0]
 report = {"subject": "npc:X", "object": "npc:Y", "holder": "npc:GOLD", "provenance": [{"key": "K"}]}
@@ -107,14 +112,17 @@ with tempfile.TemporaryDirectory() as tmp:
         assert day["scheduled"][0]["activities"] == ["TA_STAND_DRINKING"]
         assert day["scheduled"][0]["group"] == "default" and day["scheduled"][0]["unless"][0]["guard_refs"] == ["SOME_FLAG"]
         assert [r["npc"] for r in day["unknown"]] == ["BAU_971_BAUER"], day["unknown"]
-        assert [o["kind"] for o in day["objects"]] == ["container"] and [i["kind"] for i in day["items"]] == ["item"]
+        assert [o["kind"] for o in day["objects"]] == ["container"] and "items" not in day, "items only when asked"
+        with_items = q.kb_place("zone:taverne_kreuzung/innen", chapter=1, minute=600, with_items=True, db_path=db)
+        assert [i["kind"] for i in with_items["items"]] == ["item"]
         night = q.kb_place("zone:taverne_kreuzung/vor dem Haus", chapter=1, minute=1400, db_path=db)
         assert [r["npc"] for r in night["scheduled"]] == ["BAU_970_ORLAN"], night
-        assert [(r["npc"], r["routine"]) for r in night["possible"]] == [("BAU_970_ORLAN", "OUTSIDE")], \
+        assert [(p["npc"], [r["routine"] for r in p["routines"]]) for p in night["possible"]] == \
+            [("BAU_970_ORLAN", ["OUTSIDE"])], \
             "another routine to the same place is still a possible switch, with another activity"
         noon_out = q.kb_place("zone:taverne_kreuzung/vor dem Haus", chapter=1, minute=600, db_path=db)
-        assert [(r["npc"], r["routine"]) for r in noon_out["possible"]] == [("BAU_970_ORLAN", "OUTSIDE")]
-        assert noon_out["possible"][0]["via"][0]["source"]["id"] == "DIA_ORLAN_X"
+        assert [(p["npc"], p["name"]) for p in noon_out["possible"]] == [("BAU_970_ORLAN", "Orlan")]
+        assert noon_out["possible"][0]["routines"][0]["via"][0]["source"]["id"] == "DIA_ORLAN_X"
         wide = q.kb_place("zone:taverne_kreuzung/vor dem Haus", db_path=db)
         assert wide["chapter"] is None and [(r["npc"], r["activities"]) for r in wide["scheduled"]] == \
             [("BAU_970_ORLAN", ["TA_SLEEP"])], "no minute widens the answer; the activity is the one at this place"
@@ -147,9 +155,24 @@ with tempfile.TemporaryDirectory() as tmp:
 
         # names: one match, or ambiguous with the candidates the curated layer knows first
         assert q.kb_search("Orlan", kinds=["npc"], db_path=db)["entities"][0]["id"] == "npc:BAU_970_ORLAN"
+        lares = q.kb_search("Lares", kinds=["npc"], db_path=db)
+        assert "ambiguous" not in lares and lares["entities"][0]["id"] == "npc:VLK_449_LARES", lares
+        assert lares["entities"][0]["variants"] == ["npc:VLK_449_LARES_DI"]
+        assert lares["entities"][0]["curated_claims"] == 1, "a variant's claims count for the person"
+        assert q.person_of("npc:VLK_449_LARES_DI") == "npc:VLK_449_LARES"
+        assert q.person_of("npc:STONEGUARDIAN_DEAD1") == "npc:STONEGUARDIAN_DEAD1", "creature bodies stay apart"
         farmers = q.kb_search("Bauer", kinds=["npc"], db_path=db)
         assert farmers["ambiguous"] and [c["id"] for c in farmers["candidates"]] == ["npc:BAU_971_BAUER",
                                                                                       "npc:BAU_972_BAUER"]
+
+        # a word found only in a sheet role counts half; at equal coverage a fact comes before a hypothesis
+        role = q.kb_search("Tresen Keller", db_path=db)["results"]
+        assert role and role[0]["id"] == "c:orlan.hides.schnaps" and role[0]["coverage"] == 0.75, role
+        split = q.kb_search("Tresenkeller", db_path=db)["results"]  # "Tresen" in the role, "Keller" in the text
+        assert split and split[0]["id"] == "c:orlan.hides.schnaps" and split[0]["coverage"] == 0.5, split
+        ties = q.kb_search("Orlan", episodes=["tavernenalltag"], db_path=db)["results"]
+        assert [r["assertion"] for r in ties] == sorted((r["assertion"] for r in ties),
+                                                        key=lambda a: q.ASSERTION_ORDER[a]), ties
 
         # kb_gaps: people without claims, weak claims, nearby waypoints in no zone
         gaps = q.kb_gaps("place:taverne_kreuzung", db_path=db)

@@ -29,6 +29,10 @@ PLACE_RADIUS = kb_build.PLACE_RADIUS
 WP_RADIUS = 500        # cm, default around a single waypoint
 OBJECT_KINDS = ("container", "door")
 COVERAGE_FLOOR = 0.5   # a search result must match at least half the query's words
+ROLE_WEIGHT = 0.5      # a word found only in a sheet role counts half: the role is about the person, not the claim
+ASSERTION_ORDER = {"fact": 0, "reported": 1, "belief": 2, "established": 3, "hypothesis": 4, "invention": 5,
+                   "needs_review": 6}  # tie-break at equal coverage
+PERSON_VARIANT = re.compile(r"^([A-Z]+_\d+_[A-Z0-9_]+?)_(DI|NW|OW|ADW)$")  # the same person in another world
 STOPWORDS = set("""der die das den dem des ein eine einer eines einem einen und oder aber im in am an auf aus bei mit
 nach von vor zu zum zur für über unter um ist sind war hat haben wird wer was wen wem wo wie welche welcher welches
 sich sein seine seiner ihr ihre er sie es nicht kein keine noch schon auch nur dass ob als so da dort hier""".split())
@@ -179,9 +183,10 @@ def objects_near(db, world, wps, radius, distance="3d", kinds=OBJECT_KINDS):
 
 @_answer
 def kb_place(place, chapter=None, minute=None, world=None, radius=None, distance="3d", limit=100, cursor=None,
-             db_path=kb_build.DB_PATH, check=True):
-    """Who is scheduled at a place (zone:, place: or wp: id) in a chapter at a minute of the day, who might be there,
-    who is unknown, and the containers, doors and lying items nearby. A missing chapter or minute widens the answer."""
+             with_items=False, db_path=kb_build.DB_PATH, check=True):
+    """Who is scheduled at a place (zone:, place: or wp: id) in a chapter at a minute of the day, who might be there
+    (per person, each routine with the events that lead to it), who is unknown, and the containers and doors nearby;
+    lying items only with with_items. A missing chapter or minute widens the answer."""
     db = open_index(db_path, check)
     try:
         home, wps, default_radius = _resolve_place(db, place)
@@ -196,10 +201,14 @@ def kb_place(place, chapter=None, minute=None, world=None, radius=None, distance
     for row in scheduled + possible + unknown:
         row["name"] = names.get(row["npc"])
     near = objects_near(db, home, wps, radius or default_radius, distance)
-    items = objects_near(db, home, wps, radius or default_radius, distance, kinds=("item",))
-    sections = {"scheduled": sorted(scheduled, key=lambda r: r["npc"]),
-                "possible": sorted(possible, key=lambda r: (r["npc"], r["routine"])),
-                "unknown": sorted(unknown, key=lambda r: r["npc"]), "objects": near, "items": items}
+    grouped = {}
+    for row in sorted(possible, key=lambda r: (r["npc"], r["routine"])):
+        person = grouped.setdefault(row["npc"], {"npc": row["npc"], "name": row["name"], "routines": []})
+        person["routines"].append({k: v for k, v in row.items() if k not in ("npc", "name")})
+    sections = {"scheduled": sorted(scheduled, key=lambda r: r["npc"]), "possible": list(grouped.values()),
+                "unknown": sorted(unknown, key=lambda r: r["npc"]), "objects": near}
+    if with_items:
+        sections["items"] = objects_near(db, home, wps, radius or default_radius, distance, kinds=("item",))
     out = {"place": place, "world": home, "chapter": chapter, "minute": minute, "radius": radius or default_radius,
            "distance": distance, "next_cursor": None,
            "note": "scheduled means a routine sends them here for an activity, not that they stand here: walking, "
@@ -268,6 +277,13 @@ def _applies(row, world, chapter, minute):
     return True
 
 
+def person_of(entity):
+    """The id a person is known by in every world: VLK_449_LARES for VLK_449_LARES_DI."""
+    prefix, _, name = entity.partition(":")
+    match = PERSON_VARIANT.match(name)
+    return f"{prefix}:{match[1]}" if prefix == "npc" and match else entity
+
+
 def _entities(db, query, kinds, limit, cursor):
     name = fold(query.strip())
     marks = ",".join("?" * len(kinds))
@@ -281,8 +297,18 @@ def _entities(db, query, kinds, limit, cursor):
     def weight(row):  # entities the curated layer knows about come first
         return -db.execute("SELECT count(*) FROM claims WHERE layer = 'curated' AND (subject = ? OR object = ?)",
                            [row["id"], row["id"]]).fetchone()[0]
-    found = [{"id": r["id"], "type": r["type"], "name": r["name"], "about": r["about"], "guild": r["guild"],
-              "curated_claims": -weight(r)} for r in sorted(rows, key=lambda r: (weight(r), r["id"]))]
+    found = []
+    by_person = {}  # LARES and LARES_DI are one man in two worlds, not an ambiguous name
+    for r in sorted(rows, key=lambda r: (person_of(r["id"]), r["id"] != person_of(r["id"]), r["id"])):
+        key = (person_of(r["id"]), r["name"])
+        if key in by_person:  # the base id comes first; a variant adds its id and its claims
+            by_person[key]["variants"].append(r["id"])
+            by_person[key]["curated_claims"] += -weight(r)
+            continue
+        by_person[key] = {"id": r["id"], "type": r["type"], "name": r["name"], "about": r["about"],
+                          "guild": r["guild"], "curated_claims": -weight(r), "variants": []}
+        found.append(by_person[key])
+    found.sort(key=lambda e: (-e["curated_claims"], e["id"]))
     page, more = _page(found, limit, cursor)
     if len(found) > 1:
         return {"query": query, "ambiguous": True, "candidates": page, "total": len(found), "next_cursor": more}
@@ -301,7 +327,7 @@ def kb_search(query, world=None, chapter=None, minute=None, kinds=None, assertio
     terms = query_terms(query)
     if not terms:
         return {"query": query, "results": [], "abstained": "no searchable words"}
-    vocabulary = {w for r in db.execute("SELECT text, names, evidence FROM claims_fts")
+    vocabulary = {w for r in db.execute("SELECT text, names, roles, evidence FROM claims_fts")
                   for w in words(" ".join(r))}
     variants = {t: _variants(t, vocabulary) for t in terms}
     prefixes = {v if isinstance(v, str) else p for vs in variants.values() for v in vs
@@ -310,8 +336,8 @@ def kb_search(query, world=None, chapter=None, minute=None, kinds=None, assertio
     assertions = {assertion} if isinstance(assertion, str) else set(assertion or [])
     named = set(episodes or [])
     hits, hidden = [], {}
-    for row in db.execute("SELECT c.*, bm25(claims_fts, 0, 1.0, 1.0, 0.5) AS rank, f.text AS ftext, f.names AS fnames, "
-                          "f.evidence AS fevidence FROM claims_fts f "
+    for row in db.execute("SELECT c.*, bm25(claims_fts, 0, 1.0, 1.0, 0.3, 0.5) AS rank, f.text AS ftext, "
+                          "f.names AS fnames, f.roles AS froles, f.evidence AS fevidence FROM claims_fts f "
                           "JOIN claims c ON c.id = f.id WHERE claims_fts MATCH ? ORDER BY rank", [match]):
         if row["status"] == "retracted" or row["episode_status"] == "dropped":
             continue  # trial episodes are not skipped here: they are counted below when not named
@@ -321,18 +347,27 @@ def kb_search(query, world=None, chapter=None, minute=None, kinds=None, assertio
         if assertions and effective not in assertions:  # filter on what the caller is shown
             continue
         tokens = set(words(" ".join((row["ftext"], row["fnames"], row["fevidence"]))))
-        covered = [t for t in terms if any(_covers(v, tokens) for v in variants[t])]
-        coverage = len(covered) / len(terms)
+        role_tokens = set(words(row["froles"]))
+        covered, weight = [], 0.0
+        for t in terms:
+            if any(_covers(v, tokens) for v in variants[t]):
+                covered.append(t)
+                weight += 1
+            elif any(_covers(v, role_tokens) or _covers(v, tokens | role_tokens) for v in variants[t]):
+                covered.append(t)  # in the role alone, or a compound split across claim and role
+                weight += ROLE_WEIGHT
+        coverage = weight / len(terms)
         if coverage < COVERAGE_FLOOR:
             continue
         if not _visible(row, named):
             hidden[row["episode"]] = hidden.get(row["episode"], 0) + 1
             continue
-        hits.append((-coverage, row["rank"], row, covered))
-    hits.sort(key=lambda h: (h[0], h[1]))
+        effective = "needs_review" if row["status"] == "needs_review" else row["assertion"]
+        hits.append((-coverage, ASSERTION_ORDER.get(effective, 9), row["rank"], row, covered))
+    hits.sort(key=lambda h: h[:3])
     page, more = _page(hits, limit, cursor)
     results = []
-    for neg_cov, rank, row, covered in page:
+    for neg_cov, _, _, row, covered in page:
         out = _claim_out(row, db, with_text)
         out["coverage"], out["matched"] = round(-neg_cov, 2), covered
         results.append(out)

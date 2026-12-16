@@ -44,7 +44,7 @@ def object_match(found, gold):
 def score_structured(q, answer):
     gold, problems, scores = q["gold"], [], {}
     sets = {"scheduled": [r["npc"] for r in answer.get("scheduled", [])],
-            "possible": [(r["npc"], r["routine"]) for r in answer.get("possible", [])],
+            "possible": [(p["npc"], r["routine"]) for p in answer.get("possible", []) for r in p["routines"]],
             "unknown": [r["npc"] for r in answer.get("unknown", [])]}
     for name in ("scheduled", "possible", "unknown"):
         if name in gold:
@@ -55,7 +55,8 @@ def score_structured(q, answer):
         scores["scheduled_includes"] = (1.0, 0.0 if missing else 1.0)
     if "objects" in gold:
         scores["objects"] = object_match(answer.get("objects", []), gold["objects"])
-    every = [r for group in ("scheduled", "possible", "unknown") for r in answer.get(group, [])]
+    flat = [dict(r, npc=p["npc"]) for p in answer.get("possible", []) for r in p["routines"]]
+    every = answer.get("scheduled", []) + flat + answer.get("unknown", [])
     settled = answer.get("scheduled", []) + answer.get("unknown", [])
     for absent in gold.get("absent", []):  # a pair: in no group; a bare id: neither scheduled nor unknown
         if isinstance(absent, list):

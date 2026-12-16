@@ -69,7 +69,7 @@ CREATE INDEX provenance_claim ON provenance (claim);
 CREATE INDEX provenance_key ON provenance (key);
 CREATE INDEX aliases_alias ON aliases (alias);
 CREATE INDEX objects_world ON objects (world, kind);
-CREATE VIRTUAL TABLE claims_fts USING fts5 (id UNINDEXED, text, names, evidence, tokenize = 'unicode61 remove_diacritics 2');
+CREATE VIRTUAL TABLE claims_fts USING fts5 (id UNINDEXED, text, names, roles, evidence, tokenize = 'unicode61 remove_diacritics 2');
 CREATE VIRTUAL TABLE entities_fts USING fts5 (id UNINDEXED, names, tokenize = 'unicode61 remove_diacritics 2');
 CREATE VIRTUAL TABLE lines_fts USING fts5 (key UNINDEXED, text, tokenize = 'unicode61 remove_diacritics 2');
 """
@@ -267,10 +267,18 @@ def place_members(sheet, world, waypoints, objects):
 # ---- build --------------------------------------------------------------------------------------------------------
 
 def names_for(entity, entities):
+    """Name and id; for factions, groups and topics also their description (it names them, in German)."""
     if isinstance(entity, dict):
         return entity.get("value") or entity.get("name") or ""
     row = entities.get(entity)
-    return " ".join(filter(None, [row and row["name"], row and row["about"], entity.split(":", 1)[-1]])) if entity else ""
+    about = row["about"] if row and row["type"] != "npc" else None
+    return " ".join(filter(None, [row and row["name"], about, entity.split(":", 1)[-1]])) if entity else ""
+
+
+def roles_for(entity, entities):
+    """An NPC's role from the character sheet: searched, but weaker than what the claim itself says."""
+    row = entities.get(entity) if isinstance(entity, str) else None
+    return (row["about"] or "") if row and row["type"] == "npc" else ""
 
 
 def build(db_path=DB_PATH, mechanics=MECHANICS, claims_dir=kb_schema.CLAIMS_DIR, history=None, log=print):
@@ -437,9 +445,11 @@ def _fill(db, corpus, claims, curated, entities, objects, sheets, history, accep
             predicate = kb_schema.VOCABULARY["predicates"].get(claim["predicate"], {})
             evidence = " ".join(corpus.lines.get(p.get("key"), "") for p in claim.get("provenance", [])
                                 if p.get("kind") == "line")  # the cited lines, local only: results return keys (§6)
-            db.execute("INSERT INTO claims_fts VALUES (?,?,?,?)", (
+            sides = ("subject", "object", "holder")
+            db.execute("INSERT INTO claims_fts VALUES (?,?,?,?,?)", (
                 claim["id"], claim["text"], " ".join([predicate.get("de", "")] + [
-                    names_for(claim.get(s), entities) for s in ("subject", "object", "holder")]), evidence))
+                    names_for(claim.get(s), entities) for s in sides]),
+                " ".join(roles_for(claim.get(s), entities) for s in sides), evidence))
 
     accepted_text = json.dumps(accepted, ensure_ascii=False, indent=1, sort_keys=True)
     manifest = dict(inputs, accepted=hashlib.sha256(b"accepted_lines.json" + accepted_text.encode()).hexdigest()[:16],

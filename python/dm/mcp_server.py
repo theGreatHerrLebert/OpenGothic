@@ -122,14 +122,15 @@ def kb_search(query: str, world: str | None = None, chapter: int | None = None, 
 
 @mcp.tool()
 def kb_place(place: str, chapter: int | None = None, minute: int | None = None, world: str | None = None,
-             radius: float | None = None, distance: str = "3d", limit: int = 100, cursor: str | None = None) -> str:
+             radius: float | None = None, distance: str = "3d", limit: int = 100, cursor: str | None = None,
+             with_items: bool = False) -> str:
     """Who the routines send to a place at a chapter and minute of the day (scheduled, possible after some event,
-    unknown), and the containers, doors and items there.
+    grouped per person, unknown), and the containers and doors there; lying items only with with_items.
 
     place is zone:<place>/<zone> (e.g. zone:taverne_kreuzung/innen), place:<place> or wp:<WORLD>/<WAYPOINT>.
     Scheduled is not presence: people walk, fight and talk. A missing chapter or minute widens the answer.
     """
-    return json.dumps(kb_query.kb_place(place, chapter, minute, world, radius, distance, limit, cursor),
+    return json.dumps(kb_query.kb_place(place, chapter, minute, world, radius, distance, limit, cursor, with_items),
                       ensure_ascii=False)
 
 
