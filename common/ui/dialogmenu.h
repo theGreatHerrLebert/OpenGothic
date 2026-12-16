@@ -38,6 +38,7 @@ class DialogMenu : public Tempest::Widget {
     // Python instead of the NPC's scripted C_INFO entries.
     void agentBind(Npc* npc);
     void agentUnbind(Npc* npc);
+    bool isAgentNpc(const Npc* npc) const;
     bool agentActive() const { return agentMode; }
     Npc* partner() const { return (state!=State::Idle && other!=pl) ? other : nullptr; }
     bool agentTakeOpened();

@@ -17,6 +17,7 @@
 #include "utils/fileutil.h"
 #include "commandline.h"
 #include "gothic.h"
+#include "ui/dialogmenu.h"
 
 using namespace Tempest;
 
@@ -2605,6 +2606,15 @@ bool GameScript::npc_checkinfo(std::shared_ptr<zenkit::INpc> npcRef, int imp) {
   auto hero = findNpc(vm.global_other());
   if(n==nullptr || hero==nullptr)
     return false;
+
+  // Someone whose conversations a story plays has something to say, whatever the scripts gave him. The scripts ask
+  // this before they let anyone outside the human guilds be talked to at all (B_AssessTalk): Ur-Shak passes because
+  // he has topics, an orc of the story's own has none. Only the unimportant kind: an important one would make him
+  // walk up to the hero by himself.
+  if(imp==0) {
+    if(auto* dlg = Gothic::inst().dialogMenu(); dlg!=nullptr && dlg->isAgentNpc(n))
+      return true;
+    }
 
   auto& pl  = hero->handle();
   auto& npc = n->handle();

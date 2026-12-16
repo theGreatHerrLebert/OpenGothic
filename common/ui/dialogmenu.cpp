@@ -251,6 +251,10 @@ void DialogMenu::agentBind(Npc* npc) {
     agentNpcs.push_back(npc);
   }
 
+bool DialogMenu::isAgentNpc(const Npc* npc) const {
+  return std::find(agentNpcs.begin(),agentNpcs.end(),npc)!=agentNpcs.end();
+  }
+
 void DialogMenu::agentUnbind(Npc* npc) {
   if(agentMode && (npc==nullptr || npc==other))
     agentClose();
