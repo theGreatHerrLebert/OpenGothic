@@ -43,6 +43,7 @@ EXTRACTOR_FILES = ("routines.py", "kb_build.py", "depmap.py", "map_data.py", "qu
 SCHEMA_FILES = ("kb_schema.py", "kb_vocabulary.json", "kb_episodes.json")
 SHEETS = ("places", "characters")
 DRIFT = re.compile(r"does not exist|reference matches \d+ objects|is spoken by")  # the corpus moved, not the author
+DISPLAY_NAMES = {"PC_HERO": "der Held"}  # the game names the hero "Ich"; authors write about "der Held"
 PLACE_RADIUS = 1500  # cm around each waypoint of a hand-mapped place (A7)
 SCHEMA = """
 CREATE TABLE manifest (key TEXT PRIMARY KEY, value TEXT);
@@ -317,7 +318,8 @@ def build(db_path=DB_PATH, mechanics=MECHANICS, claims_dir=kb_schema.CLAIMS_DIR,
         if sheet.get("npc"):
             roles[sheet["npc"]] = sheet.get("role")
     for npc, fields in npcs.items():
-        entity(f"npc:{npc}", "npc", fields.get("name"), roles.get(npc), fields.get("guild"))
+        name = DISPLAY_NAMES.get(npc, fields.get("name"))
+        entity(f"npc:{npc}", "npc", name, roles.get(npc), fields.get("guild"))
     for guild, about in vocabulary.get("factions", {}).items():
         entity(f"faction:{guild}", "faction", guild, about)
     for group, about in vocabulary.get("groups", {}).items():
@@ -338,7 +340,7 @@ def build(db_path=DB_PATH, mechanics=MECHANICS, claims_dir=kb_schema.CLAIMS_DIR,
         for zone in sheet.get("waypoints", {}):
             entity(f"zone:{sheet['id']}/{zone}", "zone", zone, sheet.get("place"))
 
-    names = {npc: fields.get("name") for npc, fields in npcs.items() if fields.get("name")}
+    names = {npc: DISPLAY_NAMES.get(npc, fields.get("name")) for npc, fields in npcs.items() if fields.get("name")}
     claims = [dict(c, layer="curated") for c in curated] + \
              [dict(c, layer="derived") for c in derive(npcs, history, quests, objects, names, corpus.waypoints)]
 
@@ -369,7 +371,8 @@ def _fill(db, corpus, claims, curated, entities, objects, sheets, history, accep
     db.executescript(SCHEMA)
     db.executemany("INSERT INTO entities VALUES (:id, :type, :name, :about, :guild)", entities.values())
     for e in entities.values():
-        for alias in {e["name"]} - {None}:  # names only: a role or description is searched, not matched exactly
+        names = {e["name"]} | ({"held", "helden"} if e["id"] == "npc:PC_HERO" else set())
+        for alias in names - {None}:  # names only: a role or description is searched, not matched exactly
             db.execute("INSERT INTO aliases VALUES (?, ?)", (alias.lower(), e["id"]))
         db.execute("INSERT INTO entities_fts VALUES (?, ?)",
                    (e["id"], " ".join(filter(None, [e["name"], e["about"], e["id"].split(":", 1)[1]]))))

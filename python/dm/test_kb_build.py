@@ -31,7 +31,8 @@ def mechanics(folder, line=LINE):
              "quests.json": {"Ein Auftrag": {"variables": ["MIS_X"], "dialogues": ["DIA_ORLAN_X"],
                                              "npcs": ["BAU_970_ORLAN"]},
                              "Noch ein Eintrag": {"variables": ["MIS_X"], "dialogues": [], "npcs": ["BAU_970_ORLAN"]}},
-             "npcs.json": {"BAU_970_ORLAN": {"name": "Orlan", "guild": "GIL_BAU"}},
+             "npcs.json": {"BAU_970_ORLAN": {"name": "Orlan", "guild": "GIL_BAU"},
+                           "PC_HERO": {"name": "Ich", "guild": "GIL_NONE"}},
              "dialogues.json": [{"id": "DIA_ORLAN_X", "npc": "BAU_970_ORLAN", "condition": {}, "information": {}}],
              "lines.json": {"DIA_ORLAN_X_05_01": line}}
     for name, data in files.items():
@@ -77,6 +78,8 @@ with tempfile.TemporaryDirectory() as tmp:
     assert rows(db_path, "SELECT count(*) FROM claims WHERE status = 'needs_review'") == [(0,)]
     (chest,), = rows(db_path, "SELECT object FROM claims WHERE id = 'c:orlan.owns.chest'")
     assert chest == "ref:0", chest  # object ids count placed objects only, dump-scoped (A3)
+    assert rows(db_path, "SELECT name FROM entities WHERE id = 'npc:PC_HERO'") == [("der Held",)], "not the game's Ich"
+    assert ("held",) in rows(db_path, "SELECT alias FROM aliases WHERE entity = 'npc:PC_HERO'")
     derived = dict(rows(db_path, "SELECT predicate, count(*) FROM claims WHERE layer = 'derived' GROUP BY 1"))
     assert derived == {"member_of": 1, "scheduled_at": 1, "initially_contains": 2, "associated_with_quest": 1}, derived
     assert rows(db_path, "SELECT json FROM claims WHERE id = 'c:d:initially_contains:0:ITMI_GOLD'")[0][0].count(
