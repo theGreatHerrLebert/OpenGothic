@@ -3,7 +3,7 @@
   "place": "taverne_kreuzung",
   "world": "NEWWORLD.ZEN",
   "scoring": {
-    "structured": "kb_place: compare sets. scheduled = NPCs in group holds or default; possible = [npc, routine] pairs; unknown = NPCs in group unknown; objects = [kind, pos] within 50 cm. Precision and recall per set; absent entries must not appear in any set.",
+    "structured": "kb_place: compare sets. scheduled = NPCs in group holds or default; possible = [npc, routine] pairs; unknown = NPCs in group unknown; objects = [kind, pos] within 50 cm. Precision and recall per set; absent: a [npc, routine] pair must not appear in any set; a bare npc must not be scheduled or unknown (it may still be possible, as Rukhar is in s1).",
     "lookup": "kb_search: hit when one of the first five results names a gold entity as subject or object and cites at least one gold key.",
     "assertion": "kb_search: the first result about the named relation must carry the gold assertion (and holder, where given).",
     "negative": "abstain: no result above the score floor; not_applicable: the tool answers not_applicable or an empty set for a wrong world; ambiguous: an ambiguous result listing at least the gold candidates."
@@ -549,7 +549,10 @@
       "question": "Kennt Erol den Wirt persönlich?",
       "tool": "kb_search",
       "args": {
-        "query": "Erol kennt Orlan"
+        "query": "Erol kennt Orlan",
+        "episodes": [
+          "tavernenalltag"
+        ]
       },
       "gold": {
         "relation": [
@@ -559,7 +562,7 @@
         ],
         "assertion": "invention"
       },
-      "why": "Marked invented in the relations file although it carries a key: the key shows only that Erol names the tavern."
+      "why": "Marked invented in the relations file although it carries a key: the key shows only that Erol names the tavern. The claim is trial lore in the episode tavernenalltag, so the question names it (plan A9)."
     },
     {
       "id": "a2_randolph_suspects",
@@ -588,7 +591,10 @@
       "question": "Spielt der Lautenspieler für Orlan?",
       "tool": "kb_search",
       "args": {
-        "query": "Lautenspieler spielt für Orlan"
+        "query": "Lautenspieler spielt für Orlan",
+        "episodes": [
+          "tavernenalltag"
+        ]
       },
       "gold": {
         "relation": [
@@ -597,7 +603,8 @@
           "BAU_970_ORLAN"
         ],
         "assertion": "invention"
-      }
+      },
+      "why": "The claim is trial lore in the episode tavernenalltag, so the question names it (plan A9)."
     },
     {
       "id": "a4_ambient_attitude",

@@ -304,6 +304,8 @@ def active(entry, minute):
 
 
 def where(person, routine, minute):
+    if minute is None:  # no time of day: no single place (the caller widens to every entry)
+        return None
     for entry in person["routines"].get(routine, []):
         if active(entry, minute):
             return entry["wp"]

@@ -41,7 +41,8 @@
       "object": [
         "value"
       ],
-      "about": "an attribute: role, trait, state"
+      "about": "an attribute: role, trait, state",
+      "de": "ist"
     },
     "member_of": {
       "subject": [
@@ -50,7 +51,8 @@
       "object": [
         "faction",
         "group"
-      ]
+      ],
+      "de": "gehört zu Mitglied"
     },
     "scheduled_at": {
       "subject": [
@@ -60,7 +62,8 @@
         "wp"
       ],
       "derived_only": true,
-      "about": "a routine sends the NPC there for an activity; never presence"
+      "about": "a routine sends the NPC there for an activity; never presence",
+      "de": "eingeplant"
     },
     "initially_contains": {
       "subject": [
@@ -72,7 +75,8 @@
         "item",
         "ref"
       ],
-      "derived_only": true
+      "derived_only": true,
+      "de": "enthält liegt drin"
     },
     "associated_with_quest": {
       "subject": [
@@ -83,7 +87,8 @@
       "object": [
         "quest"
       ],
-      "derived_only": true
+      "derived_only": true,
+      "de": "Auftrag Quest"
     },
     "located_in": {
       "subject": [
@@ -94,7 +99,8 @@
       "object": [
         "place",
         "zone"
-      ]
+      ],
+      "de": "liegt in befindet sich"
     },
     "serves": {
       "subject": [
@@ -104,7 +110,8 @@
         "npc",
         "faction",
         "group"
-      ]
+      ],
+      "de": "dient arbeitet zu hilft"
     },
     "works_for": {
       "subject": [
@@ -113,7 +120,8 @@
       "object": [
         "npc",
         "faction"
-      ]
+      ],
+      "de": "arbeitet für Knecht Dienst"
     },
     "trades_with": {
       "subject": [
@@ -123,7 +131,8 @@
         "npc",
         "faction",
         "group"
-      ]
+      ],
+      "de": "handelt kauft verkauft liefert Händler"
     },
     "guards": {
       "subject": [
@@ -136,7 +145,8 @@
         "ref",
         "topic"
       ],
-      "about": "keeps something under lock or watch"
+      "about": "keeps something under lock or watch",
+      "de": "bewacht verwahrt versteckt Schlüssel"
     },
     "owns": {
       "subject": [
@@ -147,7 +157,8 @@
         "item",
         "place",
         "ref"
-      ]
+      ],
+      "de": "gehört besitzt Besitzer"
     },
     "owes": {
       "subject": [
@@ -156,7 +167,8 @@
       "object": [
         "npc",
         "faction"
-      ]
+      ],
+      "de": "schuldet Schulden"
     },
     "fears": {
       "subject": [
@@ -167,7 +179,8 @@
         "faction",
         "group",
         "topic"
-      ]
+      ],
+      "de": "fürchtet Angst"
     },
     "respects": {
       "subject": [
@@ -177,7 +190,8 @@
         "npc",
         "faction",
         "group"
-      ]
+      ],
+      "de": "achtet respektiert schätzt"
     },
     "despises": {
       "subject": [
@@ -187,7 +201,8 @@
         "npc",
         "faction",
         "group"
-      ]
+      ],
+      "de": "verachtet hasst"
     },
     "distrusts": {
       "subject": [
@@ -197,7 +212,8 @@
         "npc",
         "faction",
         "group"
-      ]
+      ],
+      "de": "misstraut"
     },
     "rivals": {
       "subject": [
@@ -205,7 +221,8 @@
       ],
       "object": [
         "npc"
-      ]
+      ],
+      "de": "Rivale Konkurrent"
     },
     "suspects": {
       "subject": [
@@ -216,7 +233,8 @@
         "faction",
         "group"
       ],
-      "about": "suspects them of something the text names"
+      "about": "suspects them of something the text names",
+      "de": "verdächtigt vermutet glaubt"
     },
     "protects": {
       "subject": [
@@ -226,7 +244,8 @@
         "npc",
         "place",
         "group"
-      ]
+      ],
+      "de": "schützt beschützt"
     },
     "knows": {
       "subject": [
@@ -235,7 +254,8 @@
       "object": [
         "npc"
       ],
-      "about": "is acquainted with"
+      "about": "is acquainted with",
+      "de": "kennt bekannt"
     },
     "knows_about": {
       "subject": [
@@ -247,7 +267,8 @@
         "place",
         "quest",
         "npc"
-      ]
+      ],
+      "de": "weiß von hat gehört"
     },
     "kin_of": {
       "subject": [
@@ -255,7 +276,8 @@
       ],
       "object": [
         "npc"
-      ]
+      ],
+      "de": "verwandt Familie"
     },
     "wants": {
       "subject": [
@@ -267,7 +289,8 @@
         "place",
         "topic",
         "value"
-      ]
+      ],
+      "de": "will möchte"
     },
     "hides": {
       "subject": [
@@ -283,7 +306,8 @@
         "ref",
         "npc"
       ],
-      "about": "keeps something secret from those not entitled to it; the text says from whom and how it can be opened"
+      "about": "keeps something secret from those not entitled to it; the text says from whom and how it can be opened",
+      "de": "verbirgt verschweigt geheim Geheimnis"
     }
   },
   "groups": {

@@ -12,6 +12,7 @@ from mcp.server.mcpserver import MCPServer
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import bridge  # noqa: E402
+import kb_query  # noqa: E402
 import knowledge  # noqa: E402
 import status  # noqa: E402
 
@@ -102,6 +103,41 @@ def clear_status() -> str:
     """Hide the in-game DM panel."""
     status.clear()
     return json.dumps({"ok": True})
+
+
+@mcp.tool()
+def kb_search(query: str, world: str | None = None, chapter: int | None = None, minute: int | None = None,
+              kinds: list[str] | None = None, assertion: list[str] | None = None, episodes: list[str] | None = None,
+              limit: int = 20, cursor: str | None = None, with_text: bool = False) -> str:
+    """Search the knowledge base's curated claims about people, places and things, in German; best first.
+
+    Each claim carries its assertion (fact, reported, belief, hypothesis, invention, needs_review), holder and
+    provenance keys. Returns nothing rather than near misses. kinds (npc, faction, item, quest, place, zone, group,
+    topic) looks up entities by name and says when a name is ambiguous. Invented lore in trial episodes appears only
+    when the episode is named in episodes. Line text only with with_text. minute is minutes since midnight.
+    """
+    return json.dumps(kb_query.kb_search(query, world, chapter, minute, kinds, assertion, episodes, limit, cursor,
+                                         with_text), ensure_ascii=False)
+
+
+@mcp.tool()
+def kb_place(place: str, chapter: int | None = None, minute: int | None = None, world: str | None = None,
+             radius: float | None = None, distance: str = "3d", limit: int = 100, cursor: str | None = None) -> str:
+    """Who the routines send to a place at a chapter and minute of the day (scheduled, possible after some event,
+    unknown), and the containers, doors and items there.
+
+    place is zone:<place>/<zone> (e.g. zone:taverne_kreuzung/innen), place:<place> or wp:<WORLD>/<WAYPOINT>.
+    Scheduled is not presence: people walk, fight and talk. A missing chapter or minute widens the answer.
+    """
+    return json.dumps(kb_query.kb_place(place, chapter, minute, world, radius, distance, limit, cursor),
+                      ensure_ascii=False)
+
+
+@mcp.tool()
+def kb_gaps(place: str, episodes: list[str] | None = None) -> str:
+    """What the knowledge base lacks for a place: people its routines can send there without curated claims, claims
+    that rest only on invention or hypothesis (trial episodes only when named), nearby waypoints in no zone."""
+    return json.dumps(kb_query.kb_gaps(place, episodes), ensure_ascii=False)
 
 
 if __name__ == "__main__":

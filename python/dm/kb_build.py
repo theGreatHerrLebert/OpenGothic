@@ -41,6 +41,7 @@ MECHANICS = kb_schema.MECHANICS
 CORPUS_FILES = ("functions.json", "dialogues.json", "lines.json", "npcs.json", "items.json", "quests.json", "world.jsonl")
 EXTRACTOR_FILES = ("routines.py", "kb_build.py", "depmap.py", "map_data.py", "quest_mine.py")
 SCHEMA_FILES = ("kb_schema.py", "kb_vocabulary.json", "kb_episodes.json")
+SHEETS = ("places", "characters")
 DRIFT = re.compile(r"does not exist|reference matches \d+ objects|is spoken by")  # the corpus moved, not the author
 PLACE_RADIUS = 1500  # cm around each waypoint of a hand-mapped place (A7)
 SCHEMA = """
@@ -68,7 +69,7 @@ CREATE INDEX provenance_claim ON provenance (claim);
 CREATE INDEX provenance_key ON provenance (key);
 CREATE INDEX aliases_alias ON aliases (alias);
 CREATE INDEX objects_world ON objects (world, kind);
-CREATE VIRTUAL TABLE claims_fts USING fts5 (id UNINDEXED, text, names, tokenize = 'unicode61 remove_diacritics 2');
+CREATE VIRTUAL TABLE claims_fts USING fts5 (id UNINDEXED, text, names, evidence, tokenize = 'unicode61 remove_diacritics 2');
 CREATE VIRTUAL TABLE entities_fts USING fts5 (id UNINDEXED, names, tokenize = 'unicode61 remove_diacritics 2');
 CREATE VIRTUAL TABLE lines_fts USING fts5 (key UNINDEXED, text, tokenize = 'unicode61 remove_diacritics 2');
 """
@@ -110,7 +111,7 @@ def fingerprints(mechanics=MECHANICS, claims_dir=kb_schema.CLAIMS_DIR):
         "extractor": digest([HERE / name for name in EXTRACTOR_FILES]),
         "schema": digest([HERE / name for name in SCHEMA_FILES]),
         "claims": json.dumps({p.name: digest([p]) for p in claim_files(claims_dir)}, sort_keys=True),
-        "places": digest(sorted((HERE / "places").glob("*.json"))),
+        "sheets": digest(sorted(p for folder in SHEETS for p in (HERE / folder).glob("*.json"))),
     }
 
 
@@ -302,8 +303,13 @@ def build(db_path=DB_PATH, mechanics=MECHANICS, claims_dir=kb_schema.CLAIMS_DIR,
 
     def entity(eid, etype, name=None, about=None, guild=None):
         entities.setdefault(eid, {"id": eid, "type": etype, "name": name, "about": about, "guild": guild})
+    roles = {}  # the character sheets' roles, in our words, so "Wirt" finds Orlan
+    for path in sorted((HERE / "characters").glob("*.json")):
+        sheet = json.loads(path.read_text(encoding="utf-8"))
+        if sheet.get("npc"):
+            roles[sheet["npc"]] = sheet.get("role")
     for npc, fields in npcs.items():
-        entity(f"npc:{npc}", "npc", fields.get("name"), None, fields.get("guild"))
+        entity(f"npc:{npc}", "npc", fields.get("name"), roles.get(npc), fields.get("guild"))
     for guild, about in vocabulary.get("factions", {}).items():
         entity(f"faction:{guild}", "faction", guild, about)
     for group, about in vocabulary.get("groups", {}).items():
@@ -355,7 +361,7 @@ def _fill(db, corpus, claims, curated, entities, objects, sheets, history, accep
     db.executescript(SCHEMA)
     db.executemany("INSERT INTO entities VALUES (:id, :type, :name, :about, :guild)", entities.values())
     for e in entities.values():
-        for alias in {e["name"], e["about"]} - {None}:
+        for alias in {e["name"]} - {None}:  # names only: a role or description is searched, not matched exactly
             db.execute("INSERT INTO aliases VALUES (?, ?)", (alias.lower(), e["id"]))
         db.execute("INSERT INTO entities_fts VALUES (?, ?)",
                    (e["id"], " ".join(filter(None, [e["name"], e["about"], e["id"].split(":", 1)[1]]))))
@@ -428,9 +434,12 @@ def _fill(db, corpus, claims, curated, entities, objects, sheets, history, accep
             chapters[0], chapters[-1], hours[0], hours[-1], json.dumps(valid, ensure_ascii=False),
             claim.get("origin"), json.dumps(claim, ensure_ascii=False)))
         if claim["layer"] == "curated":  # derived rows are reached by SQL filters, not ranked text (A7)
-            db.execute("INSERT INTO claims_fts VALUES (?,?,?)", (
-                claim["id"], claim["text"], " ".join(names_for(claim.get(s), entities)
-                                                     for s in ("subject", "object", "holder"))))
+            predicate = kb_schema.VOCABULARY["predicates"].get(claim["predicate"], {})
+            evidence = " ".join(corpus.lines.get(p.get("key"), "") for p in claim.get("provenance", [])
+                                if p.get("kind") == "line")  # the cited lines, local only: results return keys (§6)
+            db.execute("INSERT INTO claims_fts VALUES (?,?,?,?)", (
+                claim["id"], claim["text"], " ".join([predicate.get("de", "")] + [
+                    names_for(claim.get(s), entities) for s in ("subject", "object", "holder")]), evidence))
 
     accepted_text = json.dumps(accepted, ensure_ascii=False, indent=1, sort_keys=True)
     manifest = dict(inputs, accepted=hashlib.sha256(b"accepted_lines.json" + accepted_text.encode()).hexdigest()[:16],
