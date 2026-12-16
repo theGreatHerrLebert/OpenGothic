@@ -58,6 +58,11 @@ CLAIMS = [
     claim("c:lares_di.is.captain", "Lares steuert das Schiff zur Insel.", subject="npc:VLK_449_LARES_DI",
           provenance=[{"kind": "line", "key": "DIA_ORLAN_X_05_01", "speaker": "npc:BAU_970_ORLAN"}],
           assertion="reported", holder="npc:BAU_970_ORLAN"),
+    claim("c:lares.knows_about.orlans_ring", "Lares weiß, dass der Wirt zum Bund gehört.", subject="npc:VLK_449_LARES",
+          predicate="knows_about", object="topic:orlans_ring"),
+    claim("c:bauer.fears.orlan", "Der Bauer hat Angst vor dem Wirt.", subject="npc:BAU_971_BAUER", predicate="fears",
+          object="npc:BAU_970_ORLAN", provenance=[{"kind": "interpretation", "basis": ["DIA_ORLAN_X_05_02"]}],
+          assertion="hypothesis"),
 ]
 
 
@@ -147,7 +152,8 @@ with tempfile.TemporaryDirectory() as tmp:
         none = q.kb_search("Schmied Schwerter Amboss Keller", db_path=db)
         assert none["results"] == [] and none["abstained"], none
         hidden = q.kb_search("Bauer kennt Wirt", db_path=db)
-        assert hidden["results"] == [] and "tavernenalltag" in hidden["in_trial_episodes"], hidden
+        assert "c:bauer.knows.orlan" not in [r["id"] for r in hidden["results"]], hidden
+        assert "tavernenalltag" in hidden["in_trial_episodes"], hidden
         shown = q.kb_search("Bauer kennt Wirt", episodes=["tavernenalltag"], db_path=db)
         assert shown["results"][0]["assertion"] == "invention" and shown["results"][0]["episode"] == "tavernenalltag"
         assert q.kb_search("Wacholder Keller", assertion="invention", db_path=db)["results"] == []
@@ -158,7 +164,7 @@ with tempfile.TemporaryDirectory() as tmp:
         lares = q.kb_search("Lares", kinds=["npc"], db_path=db)
         assert "ambiguous" not in lares and lares["entities"][0]["id"] == "npc:VLK_449_LARES", lares
         assert lares["entities"][0]["variants"] == ["npc:VLK_449_LARES_DI"]
-        assert lares["entities"][0]["curated_claims"] == 1, "a variant's claims count for the person"
+        assert lares["entities"][0]["curated_claims"] == 2, "both variants count for the person"
         assert q.person_of("npc:VLK_449_LARES_DI") == "npc:VLK_449_LARES"
         assert q.person_of("npc:STONEGUARDIAN_DEAD1") == "npc:STONEGUARDIAN_DEAD1", "creature bodies stay apart"
         farmers = q.kb_search("Bauer", kinds=["npc"], db_path=db)
@@ -174,12 +180,41 @@ with tempfile.TemporaryDirectory() as tmp:
         assert [r["assertion"] for r in ties] == sorted((r["assertion"] for r in ties),
                                                         key=lambda a: q.ASSERTION_ORDER[a]), ties
 
+        # kb_entity: grouped, facts first, secrets and who knows them, others' views, what it says
+        orlan = q.kb_entity("Orlan", db_path=db)
+        assert orlan["id"] == "npc:BAU_970_ORLAN" and orlan["routines"]["start"] == "START", orlan
+        assert [c["id"] for c in orlan["secrets"]] == ["c:orlan.hides.schnaps"]
+        assert sorted(orlan["facts_and_traits"]) == ["is"], orlan["facts_and_traits"]
+        assert [w["id"] for w in orlan["who_knows_its_secrets"]] == ["c:lares.knows_about.orlans_ring"]
+        assert [c["id"] for c in orlan["what_others_hold"]] == ["c:bauer.fears.orlan"], "the trial claim is hidden"
+        assert orlan["what_others_hold"][0]["name"] == "Bauer" and orlan["in_trial_episodes"]
+        assert [c["id"] for c in orlan["what_it_says_or_believes"]] == ["c:lares_di.is.captain"], "Orlan's report"
+        assert "lines" not in orlan["secrets"][0] and orlan["secrets"][0]["keys"] == ["DIA_ORLAN_X_05_01"]
+        assert "lines" in q.kb_entity("Orlan", with_text=True, db_path=db)["secrets"][0]
+        named = q.kb_entity("Orlan", episodes=["tavernenalltag"], db_path=db)
+        assert [c["id"] for c in named["what_others_hold"]] == ["c:bauer.fears.orlan", "c:bauer.knows.orlan"], \
+            "a hypothesis before an invention"
+        early = q.kb_entity("Orlan", chapter=1, db_path=db)
+        assert "c:orlan.fears.kutten" not in json.dumps(early) and "c:orlan.fears.kutten" in json.dumps(orlan)
+        lares = q.kb_entity("npc:VLK_449_LARES_DI", db_path=db)
+        assert lares["id"] == "npc:VLK_449_LARES" and lares["variants"] == ["npc:VLK_449_LARES_DI"]
+        assert [c["id"] for c in lares["facts_and_traits"]["is"]] == ["c:lares_di.is.captain"], "variant claims count"
+        assert [c["id"] for c in lares["what_it_says_or_believes"]] == []
+        assert q.kb_entity("Bauer", db_path=db)["ambiguous"]
+        assert "error" in q.kb_entity("Niemand", db_path=db) and "error" in q.kb_entity("npc:NOBODY", db_path=db)
+        holder = q.kb_entity("npc:BAU_970_ORLAN", db_path=db)
+        assert holder["what_it_says_or_believes"][0]["subject"] == "npc:VLK_449_LARES_DI", "an id resolves the same"
+        assert holder["what_it_says_or_believes"][0]["object"] == {"value": "x"}, "a literal object, not its JSON text"
+        assert orlan["secrets"][0]["valid"]["world"] == NW, "the world restriction is kept"
+        assert orlan["in_trial_episodes"] == {"tavernenalltag": "1 claims; pass episodes=[\"tavernenalltag\"] to see them"}
+
         # kb_gaps: people without claims, weak claims, nearby waypoints in no zone
         gaps = q.kb_gaps("place:taverne_kreuzung", db_path=db)
         assert gaps["people_without_claims"] == [], gaps  # Orlan and the farmer both have curated claims
-        assert gaps["weak_claims"] == [] and gaps["weak_claims_in_trial_episodes"] == {"tavernenalltag": 1}, gaps
+        assert [w["id"] for w in gaps["weak_claims"]] == ["c:bauer.fears.orlan"], gaps
+        assert gaps["weak_claims_in_trial_episodes"] == {"tavernenalltag": 1}, gaps
         named = q.kb_gaps("place:taverne_kreuzung", episodes=["tavernenalltag"], db_path=db)
-        assert [w["id"] for w in named["weak_claims"]] == ["c:bauer.knows.orlan"]
+        assert [w["id"] for w in named["weak_claims"]] == ["c:bauer.fears.orlan", "c:bauer.knows.orlan"]
         assert gaps["waypoints_in_no_zone"] == ["NW_NEAR_TAVERN"]
         assert "NW_TAVERNE_CROSS" in gaps["zone_waypoints_missing"]
 

@@ -135,6 +135,15 @@ def kb_place(place: str, chapter: int | None = None, minute: int | None = None, 
 
 
 @mcp.tool()
+def kb_entity(name: str, world: str | None = None, chapter: int | None = None, episodes: list[str] | None = None,
+              with_text: bool = False) -> str:
+    """Everything the knowledge base holds about one person, faction, group, topic, item or place (a name or an id such
+    as npc:BAU_970_ORLAN): who it is, what is true of it grouped by relation with facts first, what others feel or say
+    about it, what it says and believes, its secrets and who knows of them. Trial episodes only when named."""
+    return json.dumps(kb_query.kb_entity(name, world, chapter, episodes, with_text), ensure_ascii=False)
+
+
+@mcp.tool()
 def kb_gaps(place: str, episodes: list[str] | None = None) -> str:
     """What the knowledge base lacks for a place: people its routines can send there without curated claims, claims
     that rest only on invention or hypothesis (trial episodes only when named), nearby waypoints in no zone."""

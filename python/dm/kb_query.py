@@ -380,6 +380,149 @@ def kb_search(query, world=None, chapter=None, minute=None, kinds=None, assertio
     return answer
 
 
+# ---- kb_entity ----------------------------------------------------------------------------------------------------
+
+def _compact(row, db, with_text, side):
+    """A claim as kb_entity shows it: the other side's id and name, and only the validity that restricts it."""
+    claim = json.loads(row["json"])
+    other = row["object"] if side == "subject" else row["subject"]
+    if isinstance(claim.get("object"), dict) and side == "subject" and not str(row["object"]).startswith("ref:"):
+        other = claim["object"]
+    out = {"id": row["id"], "predicate": row["predicate"], ("object" if side == "subject" else "subject"): other,
+           "text": row["text"], "assertion": row["assertion"]}
+    if isinstance(other, str):
+        name = db.execute("SELECT name FROM entities WHERE id = ?", [other]).fetchone()
+        if name and name["name"]:
+            out["name"] = name["name"]
+    if row["holder"]:
+        out["holder"] = row["holder"]
+    valid = json.loads(row["valid"])
+    narrowed = {k: valid[k] for k in ("world", "chapters", "hours", "conditions") if valid.get(k)}
+    if narrowed:
+        out["valid"] = narrowed
+    if row["episode"]:
+        out["episode"] = row["episode"]
+    for flag in ("negated", "contradicts"):
+        if claim.get(flag):
+            out[flag] = claim[flag]
+    if row["status"] == "needs_review":
+        out["assertion"], out["claimed_assertion"], out["review"] = "needs_review", row["assertion"], row["review"]
+    keys = [p["key"] for p in db.execute("SELECT key FROM provenance WHERE claim = ? AND key IS NOT NULL", [row["id"]])]
+    if keys:
+        out["keys"] = keys
+    if with_text and keys:
+        out["lines"] = {k: (db.execute("SELECT text FROM lines WHERE key = ?", [k]).fetchone() or [None])[0]
+                        for k in keys}
+    return out
+
+
+def _order(rows):
+    return sorted(rows, key=lambda r: (ASSERTION_ORDER.get("needs_review" if r["status"] == "needs_review"
+                                                         else r["assertion"], 9), r["predicate"], r["id"]))
+
+
+def _resolve_entity(db, name):
+    """(entity row, ids that are the same entity) or an answer to return (unknown or ambiguous)."""
+    if ":" in name:
+        row = db.execute("SELECT * FROM entities WHERE id = ?", [name]).fetchone()
+        if not row:
+            return {"error": f"no entity {name}"}, None
+        base = person_of(row["id"])
+        if base != row["id"]:
+            row = db.execute("SELECT * FROM entities WHERE id = ?", [base]).fetchone() or row
+    else:
+        types = ["npc", "faction", "group", "topic", "item", "place", "zone", "quest"]
+        found = _entities(db, name, types, 50, None)
+        if found.get("ambiguous"):
+            return found, None
+        if not found.get("entities"):
+            return {"error": f"no entity named {name}", "query": name}, None
+        row = db.execute("SELECT * FROM entities WHERE id = ?", [found["entities"][0]["id"]]).fetchone()
+    ids = [row["id"]] + [r["id"] for r in db.execute("SELECT id FROM entities WHERE type = ? AND name IS ?",
+                                                     [row["type"], row["name"]])
+                         if r["id"] != row["id"] and person_of(r["id"]) == row["id"]]
+    return row, ids
+
+
+@_answer
+def kb_entity(name, world=None, chapter=None, episodes=None, with_text=False, db_path=kb_build.DB_PATH, check=True):
+    """Everything the knowledge base holds about one person, faction, group, topic, item or place, grouped: who it is,
+    what is true of it (by relation, facts first), what others feel or say about it, what it says and believes, its
+    secrets and who knows of them. Trial episodes only when named; line text only with with_text."""
+    db = open_index(db_path, check)
+    row, ids = _resolve_entity(db, name)
+    if ids is None:
+        return row
+    named, hidden = set(episodes or []), {}  # episode → ids of claims kept back (a claim can match two groups)
+    marks = ",".join("?" * len(ids))
+
+    def curated(where, args):
+        out = []
+        for r in db.execute(f"SELECT * FROM claims WHERE layer = 'curated' AND {where}", args):
+            if r["status"] == "retracted" or r["episode_status"] == "dropped" or not _applies(r, world, chapter, None):
+                continue
+            if not _visible(r, named):
+                hidden.setdefault(r["episode"], set()).add(r["id"])
+                continue
+            out.append(r)
+        return out
+
+    def claim_object(r):  # the object as written, unless the build resolved a placed object to a ref
+        obj = json.loads(r["json"]).get("object")
+        return r["object"] if str(r["object"]).startswith("ref:") or isinstance(obj, str) else obj
+
+    subject_rows = curated(f"subject IN ({marks})", ids)
+    object_rows = curated(f"object IN ({marks}) AND subject NOT IN ({marks})", ids + ids)
+    held_rows = curated(f"holder IN ({marks}) AND subject NOT IN ({marks}) AND object NOT IN ({marks})", ids * 3)
+    secrets = [r for r in subject_rows if r["predicate"] == "hides"]
+    facts = {}
+    for r in _order([r for r in subject_rows if r["predicate"] != "hides"]):
+        facts.setdefault(r["predicate"], []).append(_compact(r, db, with_text, "subject"))
+
+    # who knows of it: knows_about claims on topics whose description names this entity (a heuristic, so labelled)
+    who_knows = []
+    if row["name"]:
+        topics = [t["id"] for t in db.execute("SELECT id, about FROM entities WHERE type = 'topic'")
+                  if t["about"] and row["name"].lower() in t["about"].lower()]
+        if topics:
+            tmarks = ",".join("?" * len(topics))
+            who_knows = [dict(_compact(r, db, with_text, "object"), topic=r["object"])
+                         for r in _order(curated(f"predicate = 'knows_about' AND object IN ({tmarks})", topics))]
+
+    out = {"id": row["id"], "type": row["type"], "name": row["name"], "role": row["about"], "variants": ids[1:]}
+    if row["type"] == "npc":
+        npc = row["id"][4:]
+        out["guild"] = row["guild"]
+        person = db.execute("SELECT json FROM routine_history WHERE npc = ?", [npc]).fetchone()
+        if person:
+            person = json.loads(person["json"])
+            out["routines"] = {"start": person["start"], "all": sorted(person["routines"]),
+                               "worlds": sorted({i["world"] for i in person["insertions"] if i["world"]}),
+                               "inserted": bool(person["insertions"])}
+        out["quests"] = sorted(r["object"][6:] for r in db.execute(
+            f"SELECT object FROM claims WHERE predicate = 'associated_with_quest' AND subject IN ({marks})", ids))
+    elif row["type"] == "item":
+        out["in_containers_at_start"] = db.execute(
+            "SELECT count(*) FROM claims WHERE predicate = 'initially_contains' AND object = ?", [row["id"]]).fetchone()[0]
+    elif row["type"] == "faction":
+        out["members"] = db.execute("SELECT count(*) FROM claims WHERE predicate = 'member_of' AND layer = 'derived' "
+                                    "AND object = ?", [row["id"]]).fetchone()[0]
+    out.update({
+        "facts_and_traits": facts,
+        "secrets": [_compact(r, db, with_text, "subject") for r in _order(secrets)],
+        "who_knows_its_secrets": who_knows,
+        "what_others_hold": [_compact(r, db, with_text, "object") for r in _order(object_rows)],
+        "what_it_says_or_believes": [dict(_compact(r, db, with_text, "object"), object=claim_object(r))
+                                     for r in _order(held_rows)],
+    })
+    if hidden:
+        out["in_trial_episodes"] = {k: f"{len(v)} claims; pass episodes=[\"{k}\"] to see them"
+                                    for k, v in sorted(hidden.items())}
+    out["note"] = ("who_knows_its_secrets lists knows_about claims on topics whose description names this entity. "
+                   "Routines say where they are sent, not where they stand; use kb_place for an hour.")
+    return out
+
+
 # ---- kb_gaps ------------------------------------------------------------------------------------------------------
 
 def _visible(row, named):
