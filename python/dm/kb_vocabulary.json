@@ -322,7 +322,8 @@
     "orlans_spruchrollen": "die Spruchrollen, die Orlan dem Weinboten anbietet, und woher sie stammen",
     "orlans_ring": "dass Orlan zum Ring des Wassers gehört und seine Taverne dessen Treffpunkt ist",
     "versteckter_teleportstein": "der Teleportstein, den Orlan in einer vernagelten Höhle bei seiner Taverne verwahrt",
-    "gefaelschte_minenanteile": "die wertlosen Anteile an den Erzminen, die ein Betrüger an Händler verkauft hat"
+    "gefaelschte_minenanteile": "die wertlosen Anteile an den Erzminen, die ein Betrüger an Händler verkauft hat",
+    "rukhars_schnaps": "der Schnaps in Rukhars Truhe, mit dem er das Wettsaufen gewinnt"
   },
   "factions": {
     "GIL_NONE": "ohne Gilde",
