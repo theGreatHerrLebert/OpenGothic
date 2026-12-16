@@ -411,6 +411,11 @@ badly and vanished, l9 guests kept away by black robes) are split across two cla
 floor of 0.4 both would pass, but the floor is not tuned to the eval without a decision. `absent` in the structured
 gold: a pair is forbidden in every group, a bare id only in scheduled and unknown (s1 lists Rukhar as possible).
 
+After the first test drive (2026-12-16): `kb_entity` added (one person, faction, group, topic, item or place, grouped:
+facts and traits by relation with facts first, secrets and who knows of them, what others hold, what it says and
+believes; person variants such as Lares and Lares_DI are one entity). Search counts sheet roles at half weight; the
+first `knows_about` claims record who knows which secret.
+
 ## Risks and open questions
 
 - **Conditions mostly stay unknown.** Many swaps hang on script guards that only a live game can answer. The KB is
